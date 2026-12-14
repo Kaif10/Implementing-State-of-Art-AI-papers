@@ -45,8 +45,11 @@ pip install -r requirements.txt
 # Ask one question, forcing the model to think harder (inject "Wait" 4 times):
 python run.py --num-ignore 4 --show-thinking "How many r's are in 'strawberry'?"
 
-# Watch accuracy/behavior change as you scale test-time compute:
+# Hold one question fixed and force more and more thinking:
 python demo.py
+
+# Measure accuracy on GSM8K at each thinking budget:
+python evaluate.py --num-samples 50
 ```
 
 First run downloads `DeepSeek-R1-Distill-Qwen-1.5B` (~3.5 GB). It runs on CPU,
@@ -92,39 +95,80 @@ combination has not been run here (a 32B model needs a large GPU).
 budget_forcing.py   # the core: BudgetForcer.generate() with the two moves
 run.py              # CLI for a single question
 demo.py             # holds a question fixed, scales up thinking, shows the effect
-results/            # raw JSON of the recorded demo run
+evaluate.py         # accuracy on GSM8K at each thinking budget
+results/            # per-question evaluation output and the demo run
 tests/              # offline scripted tests
 ```
 
-## Demo run (mechanism only)
+## Results: accuracy against thinking budget
 
-The default reasoning model does not fit the 8 GB, CPU-only machine this was
-developed on, so the recorded run uses a small **non-reasoning** stand-in,
-`Qwen/Qwen2.5-0.5B-Instruct`, with a system prompt asking it to reason inside
-`<think>` tags. It shows the control mechanism (each extra `num_ignore`
-suppresses one more end of thinking and injects one more "Wait"); it is **not**
-evidence about accuracy, and the stand-in simply repeats itself after "Wait".
+`evaluate.py` runs the first 50 GSM8K test questions through
+`deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B` once per budget setting, greedy
+decoding, float32 on a GitHub-hosted CPU runner. Every setting sees the same
+50 questions, so rows can be compared question by question.
 
-Demo command:
+| setting | mean thinking tokens | accuracy | vs no forcing: fixed / broken |
+|---|---|---|---|
+| thinking capped at 32 tokens | 32 | 10/50 = 20% | 1 / 27 |
+| thinking capped at 64 tokens | 64 | 20/50 = 40% | 2 / 18 |
+| thinking capped at 128 tokens | 122 | 28/50 = 56% | 1 / 9 |
+| thinking capped at 256 tokens | 164 | 34/50 = 68% | 0 / 2 |
+| model stops on its own (no forcing) | 168 | 36/50 = 72% | baseline |
+| end of thinking suppressed once (1 "Wait") | 255 | 40/50 = 80% | 5 / 1 |
+| suppressed twice (2 "Wait") | 333 | 38/50 = 76% | 4 / 2 |
+
+- **Shortening works as the paper describes.** Cutting thinking off early
+  costs accuracy in step with the budget: 10, 20, 28 and 34 correct out
+  of 50 at caps of 32, 64, 128 and 256 tokens, against 36 when the model stops
+  on its own after 168 tokens on average.
+- **Lengthening points the same way, but 50 questions cannot confirm it.**
+  1 "Wait": 40/50, 5 fixed and 1 broken (two-sided sign test p = 0.22); 2 "Wait": 38/50, 4 fixed and 2 broken (two-sided sign test p = 0.69). The best of these is 4 questions above the unforced run,
+  which a sample this size cannot separate from chance.
+- More "Wait"s do not keep helping. The paper reports the same flattening, and
+  notes that suppressing the end of thinking too often can push a model into
+  repeating itself.
+
+This is a small model on a small sample, not a reproduction of the paper's
+numbers: s1 reports results for its own fine-tuned 32B model on competition
+maths, GPQA and AIME, and none of that is run here.
 
 ```bash
-python demo.py --model Qwen/Qwen2.5-0.5B-Instruct --system-prompt "Reason briefly inside <think> </think> tags, then give the final answer." --question "A shirt costs 12 dollars and a hat costs 9 dollars. How much do 1 shirt and 1 hat cost together?" --budgets 0 1 2 --max-thinking-tokens 160 --answer-max-tokens 40 --show-thinking --output results/demo_qwen0.5b_shirt_hat.json
+python evaluate.py --num-samples 50 --thinking-caps 32 64 128 256 --waits 0 1 2 4 --max-thinking-tokens 2048 --answer-max-tokens 1024 --output results/gsm8k.jsonl
 ```
 
-Greedy decoding on cpu (float32); raw output including the full thinking text is in
-[`results/demo_qwen0.5b_shirt_hat.json`](results/demo_qwen0.5b_shirt_hat.json):
+Grading reads the last `\boxed{...}` in the answer and compares it to the
+GSM8K answer as an exact fraction; an answer without a simple boxed value is
+graded on its last number. In each setting 49 of the 50 answers end in a simple
+boxed value. Per-question output for every setting, including the full answer
+text, is in [`results/gsm8k_r1-distill-1.5b/`](results/gsm8k_r1-distill-1.5b);
+the settings were run as separate jobs of `.github/workflows/experiments.yml`.
 
-| num_ignore | waits injected | thinking tokens | capped | answer |
-|---|---|---|---|---|
-| 0 | 0 | 20 | False | 21. |
-| 1 | 1 | 45 | False | The total cost of 1 shirt and 1 hat is 21 dollars. |
-| 2 | 2 | 70 | False | The total cost of 1 shirt and 1 hat is 21 dollars. |
+An earlier run of this sweep allowed only 256 answer tokens, which cut half of
+the unforced answers off before their final line and made forcing look far
+better than it is (44% against 60%). The numbers above are from the re-run
+with a 1024-token answer limit.
 
-The thinking text after the first "Wait" was: "I'm not sure what you mean by
-"total cost". Could you please clarify your question or provide more context?",
-and the second "Wait" produced the same sentence again. The paper notes that
-suppressing the end of thinking too often can lead to repetitive loops; a model
-this small gets there immediately.
+## Demo run
+
+The recording at the top is `demo.py` with the same reasoning model: one
+question, with the end of thinking suppressed 0, 1 and 2 times.
+
+```bash
+python demo.py --budgets 0 1 2 --max-thinking-tokens 2048 --answer-max-tokens 1024
+```
+
+| num_ignore | waits injected | thinking tokens | capped |
+|---|---|---|---|
+| 0 | 0 | 336 | False |
+| 1 | 1 | 560 | False |
+| 2 | 2 | 769 | False |
+
+All three runs reach the same correct answer (1 loaf and 1 cake, 1 cup left
+over), so this shows the control, not an accuracy gain: each extra `num_ignore`
+suppresses one more end of thinking, injects one more "Wait", and the model
+re-checks its work for a few hundred more tokens. The full thinking text of a
+run with `--show-thinking` is in
+[`results/demo_r1-distill-1.5b.json`](results/demo_r1-distill-1.5b.json).
 
 ## Honest scope
 
@@ -158,8 +202,8 @@ From the repository root, `python -m pytest S1_Test_Time_Scaling/tests -q`
 checks prompt construction, delimiter and EOS handling, single and repeated
 extension, budget exhaustion, the answer cue, and invalid budgets using
 scripted outputs without downloading a model. Install `pytest` alongside
-the folder requirements. The demo illustrates budget control on one question;
-use a held-out question set to measure accuracy versus compute.
+the folder requirements. They also cover the evaluation's answer parsing and
+grading and the demo's summary table.
 
 `thinking_tokens` counts generated tokens, including suppressed delimiters;
 it excludes the prompt and injected `Wait` text. Segment generation currently

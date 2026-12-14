@@ -83,3 +83,10 @@ def test_demo_summary_has_one_row_per_budget():
     assert demo.last_line("") == "(empty)"
     assert demo.last_line("\\boxed{7}\n\\]\n") == "\\boxed{7}"
     assert demo.last_line("So the total is 7.\n\\]\n") == "So the total is 7."
+
+
+def test_start_offset_numbers_rows_from_the_first_question(tmp_path):
+    out = tmp_path / "rows.jsonl"
+    ev.evaluate(FakeForcer(), [("q1", "18"), ("q2", "7")], ev.build_settings([], [0], 2048), out, start=50)
+    rows = [json.loads(line) for line in out.read_text(encoding="utf-8").splitlines()]
+    assert [r["index"] for r in rows] == [50, 51]

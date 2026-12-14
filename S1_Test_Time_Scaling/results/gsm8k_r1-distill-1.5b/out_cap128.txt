@@ -1,0 +1,8 @@
+[s1] loading deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B on cpu (torch.float32) ...
+
+GSM8K test, first 50 questions, greedy decoding, deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B
+
+   cap=128  accuracy 28/50 =  56.0%  mean thinking tokens   122.0  capped 37  complete answers 49
+
+Per-question rows: out/gsm8k_cap128.jsonl
+Summary: out/gsm8k_cap128.summary.json

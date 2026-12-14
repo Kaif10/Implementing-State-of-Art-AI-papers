@@ -5,7 +5,7 @@
 
 ![Actual terminal screen recording of Speculative_Decoding](media/terminal-demo.gif)
 
-Screen recording of this implementation (Hugging Face / distilgpt2 -> gpt2 (CPU)), at normal playback speed. The animation plays inline. Commands, source revision, and terminal output are saved in `media/`.
+Terminal recording of this implementation (Hugging Face / gpt2 -> gpt2-xl (CPU, Intel Xeon 6973P-C)), captured on a GitHub-hosted runner because the models do not fit the development laptop. Pauses longer than three seconds are shortened; the run took 129 seconds. The command, source revision, timed capture and terminal output are saved in `media/`.
 
 
 A readable implementation of the core algorithm from
@@ -88,7 +88,10 @@ Demo command (the pair behind the results below, about 7 GB of RAM): greedy
 decoding, so it prints the two identical texts, `outputs identical: True` (the
 measured `torch.equal` result), the acceptance rate, the target forward passes
 saved, and the speedup as the median of three alternating runs. The recording
-at the top is this command on a hosted CPU runner; its first line names the CPU.
+at the top is this command on a hosted CPU runner; its first line names the CPU. That
+take ran on an Intel Xeon runner and printed 1.10x. An earlier take of the same
+command, on a runner whose CPU was not recorded, printed 0.70x with the same
+tokens; its output is in `results/hosted_cpu/demo_takes/`.
 
 ```bash
 python benchmark.py --draft gpt2 --target gpt2-xl --max-new-tokens 96 --K 4 --temperature 0 --repeats 3

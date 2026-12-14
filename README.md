@@ -35,7 +35,7 @@ recording of the real command running.
 | [Multiagent_Debate](Multiagent_Debate) | [Improving Factuality and Reasoning through Multiagent Debate](https://arxiv.org/abs/2305.14325) | Three agents disagreeing in round 1 and converging in round 2 |
 | [Program_of_Thoughts](Program_of_Thoughts) | [Program of Thoughts Prompting](https://arxiv.org/abs/2211.12588) | Generated program, isolated execution, graded answer |
 | [Reflexion_Paper](Reflexion_Paper) | [Reflexion: Language Agents with Verbal Reinforcement Learning](https://arxiv.org/abs/2303.11366) | A failed trial, the reflection it produced, and the retry |
-| [S1_Test_Time_Scaling](S1_Test_Time_Scaling) | [s1: Simple Test-Time Scaling (budget forcing)](https://arxiv.org/abs/2501.19393) | "Wait" injection lengthening the thinking phase |
+| [S1_Test_Time_Scaling](S1_Test_Time_Scaling) | [s1: Simple Test-Time Scaling (budget forcing)](https://arxiv.org/abs/2501.19393) | A reasoning model re-checking its work each time "Wait" is injected |
 | [Self-RAG](Self-RAG) | [Self-RAG: Learning to Retrieve, Generate, and Critique](https://arxiv.org/abs/2310.11511) | Per-passage relevance, support, and usefulness scores |
 | [Self_Consistency_Decoding](Self_Consistency_Decoding) | [Self-Consistency Improves Chain of Thought Reasoning](https://arxiv.org/abs/2203.11171) | Ten sampled reasoning paths outvoting a wrong greedy answer |
 | [SkillOpt_Paper](SkillOpt_Paper) | [SkillOpt: Executive Strategy for Self-Evolving Agent Skills](https://arxiv.org/abs/2605.23904) | Proposed skill edits accepted or rejected on validation accuracy |
@@ -55,18 +55,25 @@ output file behind every number.
 | [SkillOpt](SkillOpt_Paper) | Bundled formatting task, 40 held-out questions, gpt-4o-mini | No skill 0% | Trained skill 95% |
 | [Program of Thoughts](Program_of_Thoughts) | GSM-Hard (large numbers), n=200, gpt-4o-mini | CoT 55.0% | PoT 84.5% |
 | [Program of Thoughts](Program_of_Thoughts) | GSM8K, n=200, gpt-4o-mini | CoT 94.0% | PoT 92.0% |
-| [Speculative decoding](Speculative_Decoding) | gpt2 -> gpt2-xl, hosted CPU runner, K=6 | 1.00x | 1.40x, identical greedy output |
+| [s1 budget forcing](S1_Test_Time_Scaling) | GSM8K, n=50, R1-Distill 1.5B, thinking capped at 32 / 64 / 128 / 256 tokens | 20% / 40% / 56% / 68% | Uncapped 72% |
+| [s1 budget forcing](S1_Test_Time_Scaling) | Same 50 questions, end of thinking suppressed once | Uncapped 72% | 80% (not significant at n=50) |
+| [Speculative decoding](Speculative_Decoding) | GPT-2 pairs, hosted CPU runners, 9 runs | 1.00x | 0.76x to 1.40x by machine; identical greedy output in all 9 |
 
 Program of Thoughts shows where the method pays off: on plain GSM8K a strong model
 rarely slips on the arithmetic, so the two are level, but when the same questions
 get large numbers chain of thought drops 39 points and PoT drops 7.5.
 
-Speculative decoding is measured on three draft/target pairs. The one above is
-faster than plain decoding at five of six draft lengths; the two pairs with a
-weaker draft are slower (best 0.85x and 0.76x), because fewer drafted tokens are
-accepted. All of them stay below the paper's formula on a CPU, and the project
-README reports every pair next to that prediction. In all three the greedy output
-is token-for-token identical to the target model's.
+For s1, accuracy tracks the thinking budget on the way down: every cut to the
+budget costs accuracy. Forcing extra thinking with "Wait" fixed 5 questions and
+broke 1, which is the direction the paper reports but too few questions to call.
+
+Speculative decoding always returns the target model's exact greedy output, but on
+CPUs its speed depends on the machine: the four runs on Intel Xeon runners had a
+draft length faster than plain decoding (best 1.07x to 1.40x) and the five on AMD
+EPYC runners were slower (best 0.76x to 0.85x). The paper's formula assumes checking
+several drafted tokens costs one target forward; measured here it costs 1.6x to 3.5x,
+and with that measured cost the formula predicts the observed speedup to within
+0.09x. Nothing was run on a GPU, which is where the paper reports 2x to 3x.
 
 ## Setup and tests
 

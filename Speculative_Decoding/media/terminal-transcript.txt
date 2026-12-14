@@ -1,39 +1,44 @@
 device: cpu  dtype: float32
-loading target: gpt2
-loading draft:  distilgpt2
+loading target: gpt2-xl
+loading draft:  gpt2
 
 mode: KV-cached
 warming up...
-running baseline (autoregressive, target only)...
-running speculative decoding...
+run 1/3: baseline (autoregressive, target only)...
+run 1/3: speculative decoding...
+run 2/3: baseline (autoregressive, target only)...
+run 2/3: speculative decoding...
+run 3/3: baseline (autoregressive, target only)...
+run 3/3: speculative decoding...
 
 ================================================================
 prompt: 'The future of artificial intelligence is'
 ================================================================
 
 --- baseline output ---
-The future of artificial intelligence is uncertain.
+The future of artificial intelligence is bright, but it's not going to be a silver bullet for humanity.
 
-"We're not sure what the future will look like," said Dr. Michael S. Schoenfeld, a professor of computer science at the University of California, Berkeley. "But we're not sure what the future will look like for artificial intelligence."
+"We're not going to be able to create a robot that can do everything a human can do," said Dr. Andrew Ng, a professor at the University of California, Berkeley, and the founder of Baidu, the Chinese search engine. "We're going to have to find a way to make it smarter."
 
-The future of artificial intelligence is uncertain
+Ng is one of the world's leading experts on machine
 
 --- speculative output ---
-The future of artificial intelligence is uncertain.
+The future of artificial intelligence is bright, but it's not going to be a silver bullet for humanity.
 
-"We're not sure what the future will look like," said Dr. Michael S. Schoenfeld, a professor of computer science at the University of California, Berkeley. "But we're not sure what the future will look like for artificial intelligence."
+"We're not going to be able to create a robot that can do everything a human can do," said Dr. Andrew Ng, a professor at the University of California, Berkeley, and the founder of Baidu, the Chinese search engine. "We're going to have to find a way to make it smarter."
 
-The future of artificial intelligence is uncertain
+Ng is one of the world's leading experts on machine
 
 ================================================================
 method                        time (s)       tok/s
 ----------------------------------------------------------------
-autoregressive                    2.09       30.62
-speculative                       3.56       17.97
+autoregressive                   21.55        4.45
+speculative                      19.64        4.89
 ----------------------------------------------------------------
-speedup:                  0.59x
-draft acceptance rate:    78.6%  (44/56 drafted tokens accepted)
-target forward passes:  20  (vs 64 for autoregressive; 44 saved)
+median of 3 runs each; autoregressive 21.48-21.69s, speculative 19.60-19.79s
+speedup:                  1.10x
+draft acceptance rate:    69.8%  (60/86 drafted tokens accepted)
+target forward passes:  36  (vs 96 for autoregressive; 60 saved)
 K (draft length):       4
 outputs identical:      True
 ================================================================

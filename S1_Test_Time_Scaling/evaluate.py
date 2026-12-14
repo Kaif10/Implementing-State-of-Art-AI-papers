@@ -59,10 +59,10 @@ def parse_gsm8k(lines):
     return [(row["question"], row["answer"].split("####")[-1].strip()) for row in rows]
 
 
-def load_gsm8k(n):
+def load_gsm8k(n, start=0):
     request = urllib.request.Request(GSM8K_URL, headers={"User-Agent": "python-urllib"})
     with urllib.request.urlopen(request, timeout=60) as response:
-        return parse_gsm8k(response.read().decode("utf-8").splitlines())[:n]
+        return parse_gsm8k(response.read().decode("utf-8").splitlines())[start:start + n]
 
 
 def build_settings(thinking_caps, waits, max_thinking_tokens):
@@ -74,13 +74,14 @@ def build_settings(thinking_caps, waits, max_thinking_tokens):
     return settings
 
 
-def evaluate(forcer, data, settings, out_path, answer_max_tokens=1024, system_prompt=SYSTEM_PROMPT):
+def evaluate(forcer, data, settings, out_path, answer_max_tokens=1024, system_prompt=SYSTEM_PROMPT,
+             start=0):
     """Run every setting on every question; return one summary dict per setting."""
     summaries = []
     with open(out_path, "w", encoding="utf-8") as out:
         for setting in settings:
             correct = thinking = waits = capped = complete = 0
-            for index, (question, gold) in enumerate(data):
+            for index, (question, gold) in enumerate(data, start=start):
                 result = forcer.generate(
                     question,
                     num_ignore=setting["num_ignore"],
@@ -117,7 +118,9 @@ def main():
     p.add_argument("--model", default="deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B")
     p.add_argument("--device", default=None, help="cpu / cuda / mps (default: auto-detect)")
     p.add_argument("--dtype", default=None, choices=["float32", "float16", "bfloat16"])
-    p.add_argument("--num-samples", type=int, default=100, help="first N GSM8K test questions")
+    p.add_argument("--num-samples", type=int, default=100, help="number of GSM8K test questions")
+    p.add_argument("--start", type=int, default=0,
+                   help="index of the first question, to split a run across machines")
     p.add_argument("--thinking-caps", type=int, nargs="*", default=[32, 128, 512],
                    help="thinking-token limits to compare, with no waits")
     p.add_argument("--waits", type=int, nargs="*", default=[0, 1, 2],
@@ -128,18 +131,19 @@ def main():
                    help="large enough that a worked answer reaches its final line")
     p.add_argument("--output", default="results/gsm8k_scaling.jsonl")
     args = p.parse_args()
-    if args.num_samples < 1:
-        p.error("--num-samples must be at least 1")
+    if args.num_samples < 1 or args.start < 0:
+        p.error("--num-samples must be at least 1 and --start at least 0")
 
     from budget_forcing import BudgetForcer
 
-    data = load_gsm8k(args.num_samples)
+    data = load_gsm8k(args.num_samples, args.start)
     settings = build_settings(args.thinking_caps, args.waits, args.max_thinking_tokens)
     forcer = BudgetForcer(model_name=args.model, device=args.device, dtype=args.dtype)
     Path(args.output).parent.mkdir(parents=True, exist_ok=True)
 
-    print(f"\nGSM8K test, first {len(data)} questions, greedy decoding, {args.model}\n")
-    summaries = evaluate(forcer, data, settings, args.output, args.answer_max_tokens)
+    print(f"\nGSM8K test, questions {args.start} to {args.start + len(data) - 1}, "
+          f"greedy decoding, {args.model}\n")
+    summaries = evaluate(forcer, data, settings, args.output, args.answer_max_tokens, start=args.start)
 
     summary_path = Path(args.output).with_suffix(".summary.json")
     report = {"model": args.model, "device": forcer.device, "dtype": str(forcer.dtype),
