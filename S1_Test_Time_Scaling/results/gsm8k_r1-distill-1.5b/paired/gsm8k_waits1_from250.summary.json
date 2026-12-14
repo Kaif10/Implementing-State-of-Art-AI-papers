@@ -1,0 +1,33 @@
+{
+  "model": "deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B",
+  "device": "cpu",
+  "dtype": "torch.float32",
+  "config": {
+    "model": "deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B",
+    "device": null,
+    "dtype": null,
+    "num_samples": 50,
+    "start": 250,
+    "thinking_caps": [],
+    "waits": [
+      1
+    ],
+    "max_thinking_tokens": 2048,
+    "answer_max_tokens": 1024,
+    "output": "out/gsm8k_waits1_from250.jsonl"
+  },
+  "settings": [
+    {
+      "name": "waits=1",
+      "num_ignore": 1,
+      "max_thinking_tokens": 2048,
+      "n": 50,
+      "correct": 38,
+      "accuracy": 0.76,
+      "mean_thinking_tokens": 213.94,
+      "mean_waits_injected": 1.0,
+      "capped": 0,
+      "complete_answers": 49
+    }
+  ]
+}

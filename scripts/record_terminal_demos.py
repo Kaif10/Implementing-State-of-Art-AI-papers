@@ -26,6 +26,8 @@ from windows_capture import WindowsCapture
 ROOT = Path(__file__).resolve().parents[1]
 FPS = 5
 OPENAI = "OpenAI / gpt-4o-mini"
+# Speculative_Decoding and S1_Test_Time_Scaling need more memory than a small
+# laptop has; .github/workflows/demo-recordings.yml records those on a runner.
 PROJECTS = {
     "CAMEL_Paper": {"commands": [["run.py", "--mode", "code", "--task", "Write a Python function add(a, b) and demonstrate add(2, 3).", "--max-messages", "6"]]},
     "Chain_of_Agents": {"commands": [["run.py", "--input_file", "doc_test.txt", "--task_requirements_file", "req_qa.txt", "--query", "What clearance tier does the agent codenamed Cinder hold?", "--k", "1350", "--debug"]]},
@@ -34,11 +36,10 @@ PROJECTS = {
     "Program_of_Thoughts": {"commands": [["program_of_thought.py", "--backend", "openai", "--demo"]]},
     "Reflexion_Paper": {"commands": [["core.py"]]},
     "Self_Consistency_Decoding": {"commands": [["self_consistency.py", "--backend", "openai", "--num-samples", "10", "--seed", "0", "--question", "Jim spends 2 hours watching TV and then decides to go to bed and reads for half as long. He does this 3 times a week. How many hours does he spend on TV and reading in 4 weeks?"]]},
-    "S1_Test_Time_Scaling": {"backend": "Hugging Face / Qwen2.5-0.5B-Instruct (CPU)", "limit": 400, "ram_floor": 0, "commands": [["demo.py", "--model", "Qwen/Qwen2.5-0.5B-Instruct", "--system-prompt", "Reason briefly inside <think> </think> tags, then give the final answer.", "--question", "A shirt costs 12 dollars and a hat costs 9 dollars. How much do 1 shirt and 1 hat cost together?", "--budgets", "0", "1", "2", "--max-thinking-tokens", "160", "--answer-max-tokens", "40", "--show-thinking"]]},
     "Self-RAG": {"commands": [["main.py", "ingest", "--docs", "kb", "--out", "faiss_index"], ["main.py", "ask", "--index", "faiss_index", "--trace", "Which company services require MFA?"]]},
     "Least_to_Most_Prompting": {"commands": [["least_to_most.py", "--backend", "openai", "--demo", "--n-words", "8", "--seed", "2"]]},
-    "Multiagent_Debate": {"commands": [["run_mad.py", "--task", "gsm8k", "--query", "Alice has 4 brothers and she also has 1 sister. How many sisters does Alice's brother have?", "--agents", "3", "--rounds", "2", "--temperature", "0.7", "--print_agents"]]},    "SkillOpt_Paper": {"commands": [["train.py", "--backend", "openai", "--model", "gpt-4o-mini", "--train-size", "12", "--val-size", "8", "--test-size", "10", "--epochs", "1", "--batch-size", "4"]]},
-    "Speculative_Decoding": {"backend": "Hugging Face / distilgpt2 -> gpt2 (CPU)", "limit": 300, "commands": [["benchmark.py", "--max-new-tokens", "64", "--K", "4", "--temperature", "0"]]},
+    "Multiagent_Debate": {"commands": [["run_mad.py", "--task", "gsm8k", "--query", "Alice has 4 brothers and she also has 1 sister. How many sisters does Alice's brother have?", "--agents", "3", "--rounds", "2", "--temperature", "0.7", "--print_agents"]]},
+    "SkillOpt_Paper": {"commands": [["train.py", "--backend", "openai", "--model", "gpt-4o-mini", "--train-size", "12", "--val-size", "8", "--test-size", "10", "--epochs", "1", "--batch-size", "4"]]},
 
 }
 

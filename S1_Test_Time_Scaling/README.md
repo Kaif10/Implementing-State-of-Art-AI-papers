@@ -116,21 +116,31 @@ decoding, float32 on a GitHub-hosted CPU runner. Every setting sees the same
 | model stops on its own (no forcing) | 168 | 36/50 = 72% | baseline |
 | end of thinking suppressed once (1 "Wait") | 255 | 40/50 = 80% | 5 / 1 |
 | suppressed twice (2 "Wait") | 333 | 38/50 = 76% | 4 / 2 |
+| suppressed four times (4 "Wait"), partial | 1372 | 33/47 = 70% | 3 / 3 |
 
 - **Shortening works as the paper describes.** Cutting thinking off early
   costs accuracy in step with the budget: 10, 20, 28 and 34 correct out
   of 50 at caps of 32, 64, 128 and 256 tokens, against 36 when the model stops
   on its own after 168 tokens on average.
-- **Lengthening points the same way, but 50 questions cannot confirm it.**
-  1 "Wait": 40/50, 5 fixed and 1 broken (two-sided sign test p = 0.22); 2 "Wait": 38/50, 4 fixed and 2 broken (two-sided sign test p = 0.69). The best of these is 4 questions above the unforced run,
-  which a sample this size cannot separate from chance.
-- More "Wait"s do not keep helping. The paper reports the same flattening, and
-  notes that suppressing the end of thinking too often can push a model into
-  repeating itself.
+- **Lengthening does not help this model on this task.** On 50 questions one
+  "Wait" looked better (40 against 36 correct), so the two settings were re-run
+  on 250 more questions. Over all 300 the unforced run gets 234 right
+  (78.0%) and the one-"Wait" run 232 (77.3%), from 171 and 243 thinking
+  tokens on average. Forcing fixed 10 questions and broke 12 (two-sided sign
+  test p = 0.83): no measurable effect, and the 50-question gap was chance.
+- **Forcing harder costs far more compute for the same accuracy.** The
+  four-"Wait" row is partial: its job hit the runner's time limit after 47
+  questions, on which it fixed 3 and broke 3. In 25 of them the model was
+  still thinking when the 2048-token budget ran out, at a mean of 1372
+  thinking tokens. The paper notes that suppressing the end of thinking too
+  often can push a model into repetitive loops.
 
-This is a small model on a small sample, not a reproduction of the paper's
-numbers: s1 reports results for its own fine-tuned 32B model on competition
-maths, GPQA and AIME, and none of that is run here.
+So this run supports one half of budget forcing, that the thinking budget
+controls accuracy on the way down, and does not reproduce the other half, that
+forced extra thinking improves on the model's own stopping point. The paper
+shows that gain for its own fine-tuned 32B model on competition maths, GPQA and
+AIME; this is a 1.5B distilled model on grade-school arithmetic. None of the
+paper's benchmarks is run here.
 
 ```bash
 python evaluate.py --num-samples 50 --thinking-caps 32 64 128 256 --waits 0 1 2 4 --max-thinking-tokens 2048 --answer-max-tokens 1024 --output results/gsm8k.jsonl
@@ -138,10 +148,10 @@ python evaluate.py --num-samples 50 --thinking-caps 32 64 128 256 --waits 0 1 2 
 
 Grading reads the last `\boxed{...}` in the answer and compares it to the
 GSM8K answer as an exact fraction; an answer without a simple boxed value is
-graded on its last number. In each setting 49 of the 50 answers end in a simple
-boxed value. Per-question output for every setting, including the full answer
+graded on its last number. Per-question output for every setting, including the full answer
 text, is in [`results/gsm8k_r1-distill-1.5b/`](results/gsm8k_r1-distill-1.5b);
-the settings were run as separate jobs of `.github/workflows/experiments.yml`.
+the 250-question extension is in its `paired/` folder. The settings ran as
+separate jobs of `.github/workflows/experiments.yml` and `s1-paired.yml`.
 
 An earlier run of this sweep allowed only 256 answer tokens, which cut half of
 the unforced answers off before their final line and made forcing look far

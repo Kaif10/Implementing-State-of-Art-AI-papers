@@ -56,16 +56,17 @@ output file behind every number.
 | [Program of Thoughts](Program_of_Thoughts) | GSM-Hard (large numbers), n=200, gpt-4o-mini | CoT 55.0% | PoT 84.5% |
 | [Program of Thoughts](Program_of_Thoughts) | GSM8K, n=200, gpt-4o-mini | CoT 94.0% | PoT 92.0% |
 | [s1 budget forcing](S1_Test_Time_Scaling) | GSM8K, n=50, R1-Distill 1.5B, thinking capped at 32 / 64 / 128 / 256 tokens | 20% / 40% / 56% / 68% | Uncapped 72% |
-| [s1 budget forcing](S1_Test_Time_Scaling) | Same 50 questions, end of thinking suppressed once | Uncapped 72% | 80% (not significant at n=50) |
+| [s1 budget forcing](S1_Test_Time_Scaling) | GSM8K, n=300, end of thinking suppressed once with "Wait" | Unforced 78.0% | 77.3% (no gain) |
 | [Speculative decoding](Speculative_Decoding) | GPT-2 pairs, hosted CPU runners, 9 runs | 1.00x | 0.76x to 1.40x by machine; identical greedy output in all 9 |
 
 Program of Thoughts shows where the method pays off: on plain GSM8K a strong model
 rarely slips on the arithmetic, so the two are level, but when the same questions
 get large numbers chain of thought drops 39 points and PoT drops 7.5.
 
-For s1, accuracy tracks the thinking budget on the way down: every cut to the
-budget costs accuracy. Forcing extra thinking with "Wait" fixed 5 questions and
-broke 1, which is the direction the paper reports but too few questions to call.
+For s1, the thinking budget controls accuracy on the way down: every cut to the
+budget costs accuracy. Forcing extra thinking with "Wait" did not help this 1.5B
+model on GSM8K: over 300 questions it fixed 10 answers and broke 12. The paper shows
+that gain for its own fine-tuned 32B model on harder benchmarks, which are not run here.
 
 Speculative decoding always returns the target model's exact greedy output, but on
 CPUs its speed depends on the machine: the four runs on Intel Xeon runners had a
@@ -103,10 +104,13 @@ offline suite on every push.
 
 ## Demos
 
-Every project README opens with a recording of its demo command. The recordings are
-real-time screen captures made by `scripts/record_terminal_demos.py`; the command,
-source commit, backend, and terminal transcript for each one are saved in the
-project's `media/` folder.
+Every project README opens with a recording of its demo command. Eleven are
+real-time screen captures made by `scripts/record_terminal_demos.py`. Speculative
+decoding and s1 load models too large for the development laptop, so their demos
+are terminal sessions captured on a GitHub-hosted runner by
+`.github/workflows/demo-recordings.yml`, with pauses longer than three seconds
+shortened. The command, source commit, backend, and terminal transcript for each one
+are saved in the project's `media/` folder.
 
 ## Project layout
 
