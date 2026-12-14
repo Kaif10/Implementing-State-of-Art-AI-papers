@@ -55,16 +55,18 @@ output file behind every number.
 | [SkillOpt](SkillOpt_Paper) | Bundled formatting task, 40 held-out questions, gpt-4o-mini | No skill 0% | Trained skill 95% |
 | [Program of Thoughts](Program_of_Thoughts) | GSM-Hard (large numbers), n=200, gpt-4o-mini | CoT 55.0% | PoT 84.5% |
 | [Program of Thoughts](Program_of_Thoughts) | GSM8K, n=200, gpt-4o-mini | CoT 94.0% | PoT 92.0% |
-| [Speculative decoding](Speculative_Decoding) | distilgpt2 -> gpt2, laptop CPU, K=1 | 1.00x | 0.68x (see below) |
+| [Speculative decoding](Speculative_Decoding) | gpt2 -> gpt2-xl, hosted CPU runner, K=6 | 1.00x | 1.40x, identical greedy output |
 
 Program of Thoughts shows where the method pays off: on plain GSM8K a strong model
 rarely slips on the arithmetic, so the two are level, but when the same questions
 get large numbers chain of thought drops 39 points and PoT drops 7.5.
-Speculative decoding is slower than plain decoding
-on a CPU with a draft only 1.7x cheaper than the target; the project README shows the
-measured cost ratio, the predicted speedup from the paper's formula, and why a
-speedup needs a much cheaper draft and spare parallel compute. Its output is still
-token-for-token identical to the target model, which is the property the tests check.
+
+Speculative decoding is measured on three draft/target pairs. The one above is
+faster than plain decoding at five of six draft lengths; the two pairs with a
+weaker draft are slower (best 0.85x and 0.76x), because fewer drafted tokens are
+accepted. All of them stay below the paper's formula on a CPU, and the project
+README reports every pair next to that prediction. In all three the greedy output
+is token-for-token identical to the target model's.
 
 ## Setup and tests
 

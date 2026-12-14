@@ -69,3 +69,15 @@ def test_evaluate_runs_every_setting_on_the_same_questions(tmp_path):
     assert [r["index"] for r in rows[:3]] == [0, 1, 2]
     assert {r["setting"] for r in rows} == {"cap=32", "cap=128", "waits=1"}
     assert [question for question, _, _ in forcer.calls[:3]] == ["q1", "q2", "q3"]
+
+
+def test_demo_summary_has_one_row_per_budget():
+    import demo
+
+    runs = [{"waits_injected": 0, "thinking_tokens": 336, "capped": False, "answer": "Work...\n\n\\boxed{5}\n"},
+            {"waits_injected": 2, "thinking_tokens": 769, "capped": True, "answer": "x" * 200}]
+    lines = demo.summary(runs).splitlines()
+    assert len(lines) == 3
+    assert lines[1].endswith("\\boxed{5}") and "336" in lines[1]
+    assert lines[2].endswith("...") and "True" in lines[2]
+    assert demo.last_line("") == "(empty)"

@@ -24,6 +24,22 @@ DEFAULT_Q = (
 )
 
 
+def last_line(text, width=60):
+    """The last non-empty line of an answer, shortened to fit a summary row."""
+    lines = [line.strip() for line in (text or "").splitlines() if line.strip()]
+    line = lines[-1] if lines else "(empty)"
+    return line if len(line) <= width else line[: width - 3] + "..."
+
+
+def summary(runs):
+    """One row per budget: how much thinking was forced and where the answer ended."""
+    rows = [f"{'waits':>5}  {'thinking tokens':>15}  {'capped':>6}  last line of answer"]
+    for run in runs:
+        rows.append(f"{run['waits_injected']:>5}  {run['thinking_tokens']:>15}  "
+                    f"{str(run['capped']):>6}  {last_line(run['answer'])}")
+    return "\n".join(rows)
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--question", default=DEFAULT_Q)
@@ -71,6 +87,7 @@ def main():
             print(f"THINKING: {res.thinking}")
         print(f"ANSWER: {res.answer}")
     print("=" * 70)
+    print("\nSummary:\n" + summary(runs))
     print("\nMore forced thinking == more test-time compute. That's budget forcing.")
 
     if args.output:

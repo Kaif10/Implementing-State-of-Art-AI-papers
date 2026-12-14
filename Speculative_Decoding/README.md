@@ -76,8 +76,8 @@ python benchmark.py --max-new-tokens 64 --K 4 --temperature 0   # one A/B run
 python experiment.py --output results/experiment_cpu.json       # K-sweep vs the formula
 python verify_lossless.py                                       # empirical correctness checks
 
-# A pair with a larger size gap (wants a GPU or Apple Silicon)
-python benchmark.py --draft gpt2 --target gpt2-large --K 4 --temperature 0.7
+# The pair behind the results below (about 7 GB of RAM in float32)
+python benchmark.py --draft gpt2 --target gpt2-xl --K 4 --temperature 0.7
 python benchmark.py --no-cache                                  # the O(n^2) uncached reference
 ```
 
@@ -96,47 +96,74 @@ python benchmark.py --max-new-tokens 64 --K 4 --temperature 0
 
 ## Results: measured vs the paper's formula
 
-One run of `experiment.py` on a laptop **CPU** (no GPU):
+`experiment.py` on a GitHub-hosted runner, **CPU only**:
 
-- Hardware: 12th Gen Intel Core i5-1235U (10 cores), 8 GB RAM, Windows 11;
-  torch 2.5.1+cpu, float32, 10 threads.
-- Pair: `distilgpt2` (draft) and `gpt2` (target), KV-cached.
-- 96 new tokens, temperature 0.7, one prompt, 3 timed repeats per
-  setting after a warm-up run (median time, mean acceptance).
-- Measured cost ratio **c = 0.595** (draft 18.1 ms vs target
-  30.4 ms per cached single-token forward).
-- Autoregressive baseline: 26.78 tok/s.
+- Hardware: AMD EPYC 7763, 4 vCPUs (2 torch threads), 16 GB RAM, Linux;
+  torch 2.5.1+cpu, float32.
+- 96 new tokens, temperature 0.7, one prompt, 3 timed repeats per setting
+  after a warm-up run (median time, mean acceptance), KV-cached.
+- Each pair ran on its own runner, so compare speedups within a row, not
+  tokens per second across rows.
 
-```bash
-python experiment.py --draft distilgpt2 --target gpt2 --Ks 1 2 3 4 5 6 8 --max-new-tokens 96 --temperature 0.7 --repeats 3 --seed 0 --output results/experiment_cpu.json
-```
+| draft -> target | cost ratio c | acceptance | baseline tok/s | best measured speedup |
+|---|---|---|---|---|
+| `gpt2 -> gpt2-xl` | 0.091 | 67% to 80% | 4.77 | 1.40x at K=6 |
+| `distilgpt2 -> gpt2-large` | 0.158 | 64% to 72% | 6.72 | 0.85x at K=2 |
+| `distilgpt2 -> gpt2-xl` | 0.095 | 57% to 66% | 4.29 | 0.76x at K=4 |
+
+**`gpt2 -> gpt2-xl` is faster than plain decoding at K = 2, 3, 4, 6 and 8,
+peaking at 1.40x with K = 6.** Full sweep for that pair:
 
 | K | acceptance | target forwards | tok/s | measured speedup | predicted, `c*(K+1)+1` | paper formula, `c*K+1` |
 |---|---|---|---|---|---|---|
-| 1 | 75.9% | 55.0 | 18.10 | 0.68x | 0.80x | 1.10x |
-| 2 | 77.9% | 40.3 | 16.65 | 0.62x | 0.86x | 1.09x |
-| 3 | 70.9% | 37.3 | 15.92 | 0.59x | 0.76x | 0.92x |
-| 4 | 77.4% | 31.0 | 15.76 | 0.59x | 0.80x | 0.94x |
-| 5 | 71.2% | 31.0 | 12.82 | 0.48x | 0.66x | 0.76x |
-| 6 | 77.2% | 26.7 | 15.52 | 0.58x | 0.71x | 0.80x |
-| 8 | 75.1% | 27.3 | 12.60 | 0.47x | 0.58x | 0.64x |
+| 1 | 67.8% | 57.7 | 4.15 | 0.87x | 1.42x | 1.54x |
+| 2 | 66.9% | 45.3 | 4.79 | 1.01x | 1.67x | 1.79x |
+| 3 | 72.3% | 37.3 | 5.68 | 1.19x | 1.93x | 2.06x |
+| 4 | 73.9% | 32.7 | 5.70 | 1.20x | 2.06x | 2.19x |
+| 6 | 80.4% | 24.7 | 6.66 | 1.40x | 2.44x | 2.59x |
+| 8 | 70.5% | 31.7 | 4.85 | 1.02x | 1.79x | 1.88x |
 
-All numbers come from [`results/experiment_cpu.json`](results/experiment_cpu.json),
-which also holds every individual timing.
+```bash
+python experiment.py --draft gpt2 --target gpt2-xl --Ks 1 2 3 4 6 8 --max-new-tokens 96 --repeats 3 --output results/hosted_cpu/experiment_gpt2_gpt2-xl.json
+```
 
-**Speculative decoding is slower than the baseline here (0.47x to
-0.68x), and the prediction agrees on the direction.** The draft is only about
-1.7x cheaper than the target (c = 0.595), so with the K+1 draft forwards this
-implementation pays per round the predicted speedup is below 1 at every K,
-even with 71% to 78% of drafted tokens accepted (the paper's own formula is
-marginally above 1 only at K = 1 and 2). The measured values are lower still.
-The likely reason is the formula's assumption that the target verifies K+1
-positions for the price of one single-token forward: that needs idle parallel
-compute (a GPU at batch size 1), which a CPU that is already busy does not
-have. This run does not isolate that cost from sampling and Python overhead. The method pays off when the draft is much cheaper than
-the target and verification is nearly free, which this pair on this machine is
-not. What the run does show is the mechanism: the number of target forward
-passes drops from 96 to between 26.7 and 55.0.
+What the three pairs show:
+
+- **The speedup depends on acceptance, not only on a cheap draft.** Both
+  `gpt2-xl` pairs have a draft about 11x cheaper than the target (c near 0.09),
+  but `distilgpt2` gets 57% to 66% of its tokens accepted against
+  67% to 80% for `gpt2`, and it is slower than the baseline at every K.
+- **Measured speedup is below the formula at every setting.** The formula
+  assumes the target verifies K+1 positions for the price of one single-token
+  forward. That holds on hardware with idle parallel compute; on two CPU
+  threads a K+1 position forward costs more than a single one. These runs do
+  not separate that cost from sampling and Python overhead.
+- **The mechanism is visible in every run:** target forward passes drop from
+  96 to between 24.7 and 60.0.
+
+The paper reports 2x to 3x with a draft far smaller than its target on
+accelerators. These runs do not reach that: they are small GPT-2 checkpoints on
+a CPU, and the best case here is 1.40x.
+
+Every timing is in [`results/hosted_cpu/`](results/hosted_cpu), one JSON per
+pair, with the runner's CPU and memory in the `machine_*.txt` files. The
+workflow that produced them is `.github/workflows/experiments.yml`.
+
+Output correctness on the same runner:
+
+- Greedy decoding returned exactly the target model's own output for all
+  three pairs (`benchmark_*.txt`, `outputs identical: True`).
+- With sampling, 1000 samples from the speculative decoder (uncached and
+  KV-cached) are as close to the target's exact next-token distribution as
+  1000 samples drawn from the target itself: total variation 0.361 and 0.364
+  against a sampling-noise yardstick of 0.385, while the draft model alone is
+  at 0.517 (`verify_lossless_1000.txt`).
+
+An earlier run on a laptop CPU with `distilgpt2 -> gpt2` is kept in
+[`results/experiment_cpu.json`](results/experiment_cpu.json). That draft is
+only 1.7x cheaper than its target (c = 0.595) and the run was slower than the
+baseline at every K (0.47x to 0.68x), which is what the formula predicts for a
+draft that close in cost.
 
 The paper's estimate is `(1-alpha**(K+1))/((1-alpha)*(c*K+1))`. The cached
 implementation here runs one additional draft forward per round to keep its
@@ -169,11 +196,11 @@ roundoff can still affect comparisons between different forward-pass shapes.
 `verify_lossless.py` runs greedy checks on both cached and reference paths and
 an empirical first-token distribution check (both paths) on real checkpoints.
 It needs the two models in the local cache or network access, and exits with a
-short message instead of a traceback when it has neither. The output of a quick
-`--samples 100` run on the same CPU is in `results/verify_lossless_cpu.txt`; at
-that sample size the sampling half is only a smoke test (the tolerance is too
-wide to separate the draft from the target), so use the default 4000 samples
-for a meaningful check. The statistically sharp check is the offline joint test.
+short message instead of a traceback when it has neither. The output of a
+`--samples 1000` run is in `results/hosted_cpu/verify_lossless_1000.txt`; at
+that size the speculative samples sit within sampling noise of the target and
+clearly apart from the draft. The statistically sharp check is the offline
+joint test.
 For fast offline regression tests, run from this folder:
 
 ```bash

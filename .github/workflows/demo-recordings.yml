@@ -1,0 +1,78 @@
+name: Demo recordings
+
+# Records the two demos whose models need more memory than a small laptop has.
+# The command runs once in a real terminal session on the runner; asciinema
+# captures it with its timing and agg renders the capture to a GIF. Pauses
+# longer than three seconds are shortened in the GIF.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['demos/**']
+
+permissions:
+  contents: read
+
+env:
+  PIP_DISABLE_PIP_VERSION_CHECK: '1'
+  PYTHONUNBUFFERED: '1'
+  TOKENIZERS_PARALLELISM: 'false'
+  HF_HUB_DISABLE_PROGRESS_BARS: '1'
+  HF_HUB_DISABLE_TELEMETRY: '1'
+  TRANSFORMERS_VERBOSITY: error
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: speculative-decoding
+            dir: Speculative_Decoding
+            warm: python benchmark.py --draft gpt2 --target gpt2-xl --max-new-tokens 4 --K 2 --temperature 0
+            run: python benchmark.py --draft gpt2 --target gpt2-xl --max-new-tokens 96 --K 4 --temperature 0
+          - name: s1
+            dir: S1_Test_Time_Scaling
+            warm: python demo.py --budgets 0 --max-thinking-tokens 8 --answer-max-tokens 8
+            run: python demo.py --budgets 0 1 2 --max-thinking-tokens 2048 --answer-max-tokens 1024
+    defaults:
+      run:
+        working-directory: ${{ matrix.dir }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.5.1
+          python -m pip install transformers==4.57.1 accelerate asciinema==2.4.0
+          sudo apt-get update -qq && sudo apt-get install -y -qq fonts-dejavu-core
+          gh release download --repo asciinema/agg --pattern 'agg-x86_64-unknown-linux-gnu' --output "$RUNNER_TEMP/agg"
+          chmod +x "$RUNNER_TEMP/agg"
+      - name: Download the models
+        run: ${{ matrix.warm }} > /dev/null
+      - name: Record
+        env:
+          DEMO: ${{ matrix.run }}
+        run: |
+          mkdir -p out
+          cat > "$RUNNER_TEMP/demo.sh" <<'EOF'
+          printf '$ %s\n' "$DEMO"
+          $DEMO 2>&1 | tee out/terminal-transcript.txt
+          echo "${PIPESTATUS[0]}" > out/exit_code.txt
+          EOF
+          script -qfec "asciinema rec --overwrite --cols 100 --rows 34 -c 'bash $RUNNER_TEMP/demo.sh' out/terminal-demo.cast" /dev/null > /dev/null
+          echo "exit code: $(cat out/exit_code.txt)"
+          "$RUNNER_TEMP/agg" --idle-time-limit 3 --last-frame-duration 8 --font-size 16 out/terminal-demo.cast out/terminal-demo.gif
+          ls -l out
+          test "$(cat out/exit_code.txt)" = "0"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: demo-${{ matrix.name }}
+          path: ${{ matrix.dir }}/out
