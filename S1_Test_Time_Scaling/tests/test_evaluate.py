@@ -81,3 +81,5 @@ def test_demo_summary_has_one_row_per_budget():
     assert lines[1].endswith("\\boxed{5}") and "336" in lines[1]
     assert lines[2].endswith("...") and "True" in lines[2]
     assert demo.last_line("") == "(empty)"
+    assert demo.last_line("\\boxed{7}\n\\]\n") == "\\boxed{7}"
+    assert demo.last_line("So the total is 7.\n\\]\n") == "So the total is 7."

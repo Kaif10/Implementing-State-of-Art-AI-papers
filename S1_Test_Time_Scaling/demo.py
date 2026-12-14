@@ -24,16 +24,22 @@ DEFAULT_Q = (
 )
 
 
-def last_line(text, width=60):
-    """The last non-empty line of an answer, shortened to fit a summary row."""
-    lines = [line.strip() for line in (text or "").splitlines() if line.strip()]
-    line = lines[-1] if lines else "(empty)"
+def last_line(text, width=64):
+    """The line that carries an answer's conclusion, shortened to fit a summary row.
+
+    Reasoning models usually box the final answer, so the last boxed line wins;
+    otherwise the last line that contains a letter or digit is used.
+    """
+    lines = [line.strip() for line in (text or "").splitlines()]
+    boxed = [line for line in lines if "\\boxed" in line]
+    worded = [line for line in lines if any(ch.isalnum() for ch in line)]
+    line = (boxed or worded or ["(empty)"])[-1]
     return line if len(line) <= width else line[: width - 3] + "..."
 
 
 def summary(runs):
     """One row per budget: how much thinking was forced and where the answer ended."""
-    rows = [f"{'waits':>5}  {'thinking tokens':>15}  {'capped':>6}  last line of answer"]
+    rows = [f"{'waits':>5}  {'thinking tokens':>15}  {'capped':>6}  answer ends with"]
     for run in runs:
         rows.append(f"{run['waits_injected']:>5}  {run['thinking_tokens']:>15}  "
                     f"{str(run['capped']):>6}  {last_line(run['answer'])}")
