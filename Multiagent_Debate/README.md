@@ -15,17 +15,20 @@ This folder implements the Multi-Agent Debate setup: multiple independent agents
 
 ## Algorithmic flow (paper)
 
-1) Initialize N agents with an independent system prompt.
+1) Initialize N agents, each with its own conversation history.
 2) Round 1: each agent answers the task prompt (task-specific start prompt).
 3) Rounds 2..R: for each agent, provide the other agents' last-round responses (concat or summarized) and ask to update its original answer based on the other answers it saw from the other agents.
-4) If the task is comparable, parse final answers and early-stop when all agents agree.
-5) Select the final output by majority vote over parsed answers; otherwise return the first agent's final response.
+4) Select the final output by majority vote over the agents' parsed final-round answers.
 
 ## Exceptions in this repo
 
 - Uses OpenAI chat models and a minimal prompt set from the paper tables.
 - Only the paper's core tasks are included: arithmetic, GSM8K, MMLU, biography, and chess.
-- Chess outputs are lightly parsed; biography outputs are not merged by majority vote.
+- Every agent gets a system prompt that is not in the paper: "You are one of multiple independent agents solving the same problem. Think independently and do not simply mirror other agents."
+- Early stop is a repo addition: for arithmetic, GSM8K, and MMLU the debate ends as soon as all agents' parsed answers agree (never before round 2). The paper always runs the configured number of rounds.
+- The arithmetic prompts add one sentence to the paper's wording, asking for a last line `Final answer: <number>`, so that a reply ending "I agree with Agent 2." is not parsed as the answer 2.
+- A tied vote goes to the tied answer given by the lowest-numbered agent, and the CLI prints that there was no majority.
+- Chess and biography outputs are not voted on; the final output is Agent 1's last-round response, and the biography eval scores that response only.
 - Optional summarization of other-agent responses is a simple LLM summary prompt.
 
 ## Run the code
@@ -36,7 +39,7 @@ This folder implements the Multi-Agent Debate setup: multiple independent agents
 python -m venv .venv
 # PowerShell: .\.venv\Scripts\Activate.ps1
 # macOS/Linux: source .venv/bin/activate
-pip install openai python-dotenv
+pip install -r requirements.txt
 ```
 
 2) Set your API key
@@ -60,8 +63,18 @@ python run_mad.py --task mmlu --query "What is the capital of Canada? (A) Toront
 5) Biography eval with LLM critic (optional)
 
 ```bash
-python run_mad.py --task biography --query "Alan Turing" --bio_facts_file facts.txt --bio_person "Alan Turing"
+python run_mad.py --task biography --query "Alan Turing" --bio_facts_file facts_alan_turing.txt --bio_person "Alan Turing"
 ```
+
+`facts_alan_turing.txt` is a small sample of ground-truth facts, one per line. The critic labels each fact yes, no, or uncertain against the biography; the yes rate is reported over decided facts and shown as `n/a` when none were decided.
+
+## Demo command
+
+```bash
+python run_mad.py --task gsm8k --query "Alice has 4 brothers and she also has 1 sister. How many sisters does Alice's brother have?" --agents 3 --rounds 2 --temperature 0.7 --print_agents
+```
+
+`--print_agents` prints the last-round responses and a `PARSED ANSWERS PER ROUND` table before the final answer. On this problem `gpt-4o-mini` agents typically split between 1 and 2 in round 1 and the majority settles on the correct answer, 2, after reading each other's reasoning.
 
 ## Files
 

@@ -1,1 +1,12 @@
-Danube River
+[retrieve]  wikipedia_nobel_prize.txt, wikipedia_albert_einstein.txt -> new:
+            wikipedia_nobel_prize.txt, wikipedia_albert_einstein.txt
+[reason 1]  The first Nobel Prize in Physics was awarded to Wilhelm Conrad Röntgen in 1901.
+[retrieve]  wikipedia_nobel_prize.txt, wikipedia_wilhelm_rontgen.txt -> new:
+            wikipedia_wilhelm_rontgen.txt
+[reason 2]  Wilhelm Conrad Röntgen died in Munich.
+[retrieve]  wikipedia_wilhelm_rontgen.txt, wikipedia_nobel_prize.txt -> new: none
+[reason 3]  So the answer is: Munich.
+[stop]      reasoning step contains "answer is"; 3 paragraphs collected in 3 steps
+[reader]    The first Nobel Prize in Physics was awarded to Wilhelm Conrad Röntgen. Wilhelm Conrad
+            Röntgen died in Munich. So the answer is: Munich.
+Answer: Munich

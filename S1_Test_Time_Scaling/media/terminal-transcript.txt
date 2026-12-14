@@ -1,0 +1,24 @@
+[s1] loading Qwen/Qwen2.5-0.5B-Instruct on cpu (torch.float32) ...
+
+QUESTION:
+A shirt costs 12 dollars and a hat costs 9 dollars. How much do 1 shirt and 1 hat cost together?
+
+Scaling test-time compute by forcing the model to think longer:
+
+======================================================================
+num_ignore=0  ->  thinking_tokens=20  waits_injected=0  capped=False
+THINKING: The total cost of 1 shirt and 1 hat is 21 dollars.
+ANSWER: 21.
+======================================================================
+num_ignore=1  ->  thinking_tokens=45  waits_injected=1  capped=False
+THINKING: The total cost of 1 shirt and 1 hat is 21 dollars.
+ Wait, I'm not sure what you mean by "total cost". Could you please clarify your question or provide more context?
+ANSWER: The total cost of 1 shirt and 1 hat is 21 dollars.
+======================================================================
+num_ignore=2  ->  thinking_tokens=70  waits_injected=2  capped=False
+THINKING: The total cost of 1 shirt and 1 hat is 21 dollars.
+ Wait, I'm not sure what you mean by "total cost". Could you please clarify your question or provide more context? Wait, I'm not sure what you mean by "total cost". Could you please clarify your question or provide more context?
+ANSWER: The total cost of 1 shirt and 1 hat is 21 dollars.
+======================================================================
+
+More forced thinking == more test-time compute. That's budget forcing.

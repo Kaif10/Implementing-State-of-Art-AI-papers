@@ -1,6 +1,6 @@
 {
   "project": "FLARE-Active_RAG",
-  "source_commit": "929fab42db8dd08bea70cc1501e10939b70bae07",
+  "source_commit": "60065ac290348ced8ecfc5c372b0779d7322cd9a",
   "commands": [
     [
       "main.py",
@@ -8,18 +8,17 @@
       "--data_dir",
       "data",
       "--question",
-      "What is quantum computing and how does it differ from classical computing?",
-      "--top_k",
-      "2",
-      "--max_steps",
-      "2"
+      "When did the Renaissance period occur and who were its key figures?",
+      "--theta",
+      "0.8",
+      "--trace"
     ]
   ],
   "backend": "OpenAI / gpt-4o-mini",
   "capture": "Windows Graphics Capture / terminal window only",
   "playback": "real time, no reconstructed frames",
   "fps": 5,
-  "frames": 91,
+  "frames": 79,
   "exit_code": 0,
-  "recorded_at": "2026-11-09T16:45:14.590137+00:00"
+  "recorded_at": "2026-11-14T19:26:44.900169+00:00"
 }

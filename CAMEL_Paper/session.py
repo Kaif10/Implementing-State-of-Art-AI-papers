@@ -32,48 +32,46 @@ class Instruction:
 
 
 def is_task_done(text: str) -> bool:
-    # Exact stop token used by the user role.
-    return text.strip() == CAMEL_TASK_DONE
+    # Stop token used by the user role. Substring match, as in the reference
+    # implementation: models often wrap the token ("<CAMEL_TASK_DONE>.", "Thanks! <CAMEL_TASK_DONE>").
+    return CAMEL_TASK_DONE in text
 
 
-# Regexes for the structured instruction format in the user prompt.
-_INSTRUCTION_RE = re.compile(r"^\s*Instruction\s*:\s*(.+?)\s*$", re.IGNORECASE)
-_INPUT_RE = re.compile(r"^\s*Input\s*:\s*(.+?)\s*$", re.IGNORECASE)
+def _label_re(label: str) -> re.Pattern[str]:
+    # A role label at the start of a line. Tolerates what chat models put around it:
+    # a list prefix ("- ", "1. ") and markdown emphasis ("**Instruction:**").
+    return re.compile(
+        rf"^[ \t]*(?:[-*+][ \t]+|\d+[.)][ \t]+)?[*_]*{label}[*_]*[ \t]*:[*_]*[ \t]*",
+        re.IGNORECASE | re.MULTILINE,
+    )
 
 
-# Treat the user as "instructing" if BOTH an Instruction: line and an Input: line appear anywhere (case-insensitive). Returns the first occurrences.
-   
+_INSTRUCTION_RE = _label_re("Instruction")
+_INPUT_RE = _label_re("Input")
+
+
+# The user is "instructing" if an Instruction: label appears with non-empty text after it
+# (on the same line or the following ones). Input: is optional and defaults to "None".
 def parse_instruction(text: str) -> Instruction | None:
     if is_task_done(text):
         return None
 
-    inst = None
-    inp = None
-    for ln in text.splitlines():
-        if inst is None:
-            m = _INSTRUCTION_RE.match(ln)
-            if m:
-                inst = m.group(1).strip()
-                continue
-        if inp is None:
-            m = _INPUT_RE.match(ln)
-            if m:
-                inp = m.group(1).strip()
-                continue
-        if inst is not None and inp is not None:
-            break
-
-    if not inst or not inp:
+    m = _INSTRUCTION_RE.search(text)
+    if not m:
         return None
-    return Instruction(instruction=inst, input=inp)
+    body = text[m.end():]
+    m_input = _INPUT_RE.search(body)
+    inst = (body[:m_input.start()] if m_input else body).strip()
+    inp = body[m_input.end():].strip() if m_input else ""
+
+    if not inst:
+        return None
+    return Instruction(instruction=inst, input=inp or "None")
 
 
-# Termination: assistant begins issuing 'Instruction:' (role reversal). Check first non-empty line.
+# Termination: assistant issues an 'Instruction:' line anywhere in its reply (role reversal).
 def assistant_is_instructing(text: str) -> bool:
-    for ln in (x.strip() for x in text.splitlines()):
-        if ln:
-            return ln.startswith("Instruction:")
-    return False
+    return _INSTRUCTION_RE.search(text) is not None
 
 
 @dataclass(frozen=True)
@@ -113,6 +111,8 @@ class CamelRolePlay:
     specified_task: str
     term: TerminationConfig
     turns: list[Turn] = field(default_factory=list)
+    # Set by run(): max_messages | task_done | user_no_instruct | role_reversal
+    termination_reason: str = ""
 
     @staticmethod
     def create_ai_society(model: ChatModel, cfg: AiSocietyConfig, term: TerminationConfig | None = None) -> "CamelRolePlay":
@@ -180,12 +180,15 @@ class CamelRolePlay:
 
 
     def run(self, on_step: Callable[[str, str], None] | None = None) -> list[Turn]:
-    # Paper-style termination: - max messages, user no-instruct for 3 rounds, user emits <CAMEL_TASK_DONE>, assistant starts instructing (role reversal)        
+        # Paper-style termination: max messages, user no-instruct for 3 rounds,
+        # user emits <CAMEL_TASK_DONE>, assistant starts instructing (role reversal).
+        # The rule that fired is stored in self.termination_reason.
         user_no_instruct = 0
         msg_count = 0
 
         while True:
             if msg_count >= self.term.max_messages:
+                self.termination_reason = "max_messages"
                 break
 
             # User speaks first in each turn.
@@ -193,9 +196,11 @@ class CamelRolePlay:
             msg_count += 1
 
             if is_task_done(user_text):
+                self.termination_reason = "task_done"
                 break
 
             if msg_count >= self.term.max_messages:
+                self.termination_reason = "max_messages"
                 break
 
             # Track whether the user is still giving structured instructions.
@@ -205,6 +210,7 @@ class CamelRolePlay:
                 user_no_instruct = 0
 
             if user_no_instruct >= self.term.user_no_instruct_rounds:
+                self.termination_reason = "user_no_instruct"
                 break
 
             # Assistant responds conditioned on the user message.
@@ -212,14 +218,16 @@ class CamelRolePlay:
             assistant_text = self.assistant_agent.step().strip()
             msg_count += 1
 
+            # Record the exchange before checking role reversal so the last one is not lost.
+            self.turns.append(Turn(user=user_text, assistant=assistant_text))
+            if on_step:
+                on_step(user_text, assistant_text)
+
             if assistant_is_instructing(assistant_text):
+                self.termination_reason = "role_reversal"
                 break
 
             # Feed assistant reply back to the user agent for the next round.
             self.user_agent.add_counterpart(assistant_text)
-            self.turns.append(Turn(user=user_text, assistant=assistant_text))
-
-            if on_step:
-                on_step(user_text, assistant_text)
 
         return self.turns

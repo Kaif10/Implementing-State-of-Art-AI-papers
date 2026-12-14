@@ -3,20 +3,19 @@ from __future__ import annotations
 
 import argparse
 import os
-from typing import Optional
 
+from dotenv import load_dotenv
 from openai import OpenAI
 
-from mad_core import DebateConfig, run_debate, TaskName
+from mad_core import DebateConfig, run_debate
 from mad_bio_eval import load_facts, eval_biography
+
+load_dotenv()
 
 
 def read_text_file(path: str) -> str:
     with open(path, "r", encoding="utf-8") as f:
         return f.read().strip()
-        
-from dotenv import load_dotenv
-load_dotenv()
 
 
 def main() -> None:
@@ -30,7 +29,7 @@ def main() -> None:
     ap.add_argument("--temperature", type=float, default=0.0)
     ap.add_argument("--max_tokens", type=int, default=800)
     ap.add_argument("--other_mode", choices=["concat", "summarize"], default="concat")
-    ap.add_argument("--print_agents", action="store_true")
+    ap.add_argument("--print_agents", action="store_true", help="Also print each round's parsed answers and the last-round responses.")
 
     # Optional biography eval (paper Appendix A.2)
     ap.add_argument("--bio_facts_file", default=None, help="Newline-separated ground-truth facts (Wikipedia bullets).")
@@ -68,14 +67,24 @@ def main() -> None:
         client=client,
     )
 
-    print("\n=== FINAL ===")
-    print(result.final_text)
-
     if args.print_agents:
         print("\n=== AGENTS (last round) ===")
         for i, txt in enumerate(result.agent_texts, 1):
             print(f"\n[Agent {i}]")
             print(txt)
+
+        if args.task != "biography":
+            print("\n=== PARSED ANSWERS PER ROUND ===")
+            for r, parsed in enumerate(result.round_parsed, 1):
+                print(f"Round {r}: " + "  ".join(f"[Agent {i}] {p}" for i, p in enumerate(parsed, 1)))
+            if len(result.round_parsed) < args.rounds:
+                print(f"All agents agreed after round {len(result.round_parsed)}; stopped early.")
+
+    print("\n=== FINAL ===")
+    print(result.final_text)
+    if result.final_parsed is not None:
+        note = " (no majority: tie broken by first agent)" if result.tied else ""
+        print(f"\nMajority answer: {result.final_parsed}{note}")
 
     # Optional biography eval (separate from generation)
     if args.task == "biography" and args.bio_facts_file:
@@ -84,7 +93,7 @@ def main() -> None:
 
         ev = eval_biography(
             person=person,
-            generated_bio=result.agent_texts[0],  # evaluated on final generated bio text
+            generated_bio=result.final_text,  # Agent 1's final biography
             ground_truth_facts=facts,
             critic_model=args.critic_model,
             temperature=0.0,
@@ -94,7 +103,8 @@ def main() -> None:
         print("\n=== BIO EVAL (LLM critic) ===")
         print(f"total_facts={ev.total_facts} yes={ev.yes} no={ev.no} uncertain={ev.uncertain}")
         print(f"decided_rate (yes+no)/total = {ev.decided_rate:.3f}")
-        print(f"yes_rate_over_decided yes/(yes+no) = {ev.yes_rate_over_decided:.3f}")
+        rate = "n/a (critic decided no facts)" if ev.yes_rate_over_decided is None else f"{ev.yes_rate_over_decided:.3f}"
+        print(f"yes_rate_over_decided yes/(yes+no) = {rate}")
 
 if __name__ == "__main__":
     main()

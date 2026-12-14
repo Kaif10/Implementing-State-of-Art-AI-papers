@@ -5,7 +5,7 @@ import re
 from dataclasses import dataclass
 from collections import Counter
 from fractions import Fraction
-from typing import Callable, Dict, List, Optional, Literal, Tuple, Any
+from typing import Callable, Dict, List, Optional, Literal
 
 from openai import OpenAI
 
@@ -15,10 +15,16 @@ OtherContextMode = Literal["concat", "summarize"]
 
 # Paper prompt
 
+# Repo addition to the paper's arithmetic prompts: a fixed last line makes the answer parseable.
+# Without it a reply ending "I agree with Agent 2." would be read as the answer 2.
+_ARITHMETIC_FORMAT = ' Finish with a line of the form "Final answer: <number>".'
+
+
 def prompt_arithmetic_start(expr: str) -> str:
     return (
         f"What is the result of {expr}? "
         "Make sure to state your answer at the end of the response."
+        + _ARITHMETIC_FORMAT
     )
 
 
@@ -28,6 +34,7 @@ def prompt_arithmetic_debate(other: str) -> str:
         f"{other} "
         "Use these opinions carefully as additional advice, can you provide an updated answer? "
         "Make sure to state your answer at the end of the response."
+        + _ARITHMETIC_FORMAT
     )
 
 
@@ -107,17 +114,29 @@ def prompt_chess_debate(other: str) -> str:
 
 # Answer parsing (for majority vote / early stop)
 
-_BOXED_RE = re.compile(r"\\boxed\{([^}]+)\}")
+_NUM = r"[+-]?(?:(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?"
+_NUM_RE = re.compile(_NUM)
+# \boxed{...} with one level of nested braces, e.g. \boxed{\frac{1}{2}} or \boxed{7 \text{ apples}}
+_BOXED_RE = re.compile(r"\\boxed\{((?:[^{}]|\{[^{}]*\})+)\}")
+_FRAC_RE = re.compile(r"\\[dt]?frac\{([^{}]+)\}\{([^{}]+)\}")
+_BOXED_NUM_RE = re.compile(_NUM + r"(?:\s*/\s*\d+)?")
 _MMLU_RE = re.compile(r"\(([A-D])\)", re.IGNORECASE)
-_SQUARE_RE = re.compile(r"\(([a-h][1-8])\)", re.IGNORECASE)  # used in chess validity tasks (not move prediction)
-_NUM_RE = re.compile(r"[+-]?(?:(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?")
+_MMLU_ANSWER_RE = re.compile(r"answer(?:\s+is)?\W{0,5}?\(([A-D])\)", re.IGNORECASE)
+_FINAL_ANSWER_RE = re.compile(r"final answer(?:\s+is)?\W{0,10}?(" + _NUM + ")", re.IGNORECASE)
+_AGENT_REF_RE = re.compile(r"\bagents?\s+\d+(?:\s*(?:,|and|&)\s*\d+)*", re.IGNORECASE)
 
 
 def _normalize_number(text: str) -> str:
     try:
-        return str(Fraction(text.replace(",", "").strip()))
+        return str(Fraction(text.replace(",", "").replace(" ", "")))
     except (ValueError, ZeroDivisionError):
         return text.strip()
+
+
+def _normalize_boxed(content: str) -> str:
+    # Reduce \$18, 18\%, "7 apples", and \frac{1}{2} to the bare number so equal answers vote together.
+    m = _BOXED_NUM_RE.search(_FRAC_RE.sub(r"\1/\2", content))
+    return _normalize_number(m.group(0)) if m else content.strip()
 
 
 def parse_final(task: TaskName, text: str) -> Optional[str]:
@@ -126,16 +145,21 @@ def parse_final(task: TaskName, text: str) -> Optional[str]:
     if task == "gsm8k":
         m = _BOXED_RE.findall(t)
         if m:
-            return _normalize_number(m[-1])
+            return _normalize_boxed(m[-1])
         nums = _NUM_RE.findall(t)
         return _normalize_number(nums[-1]) if nums else None
 
     if task == "mmlu":
-        m = _MMLU_RE.findall(t)
+        # Prefer "answer is (X)" so a closing recap of the other options is not read as the answer.
+        m = _MMLU_ANSWER_RE.findall(t) or _MMLU_RE.findall(t)
         return m[-1].upper() if m else None
 
     if task == "arithmetic":
-        nums = _NUM_RE.findall(t)
+        m = _FINAL_ANSWER_RE.findall(t)
+        if m:
+            return _normalize_number(m[-1])
+        # No explicit line: last number in the text, ignoring references such as "Agent 2".
+        nums = _NUM_RE.findall(_AGENT_REF_RE.sub("", t))
         return _normalize_number(nums[-1]) if nums else None
 
     if task == "chess":
@@ -144,7 +168,7 @@ def parse_final(task: TaskName, text: str) -> Optional[str]:
         lines = [ln.strip() for ln in t.splitlines() if ln.strip()]
         return lines[-1] if lines else None
 
-    # biography is not “comparable” via parsing
+    # biography is not comparable via parsing
     return None
 
 
@@ -156,9 +180,14 @@ def majority_vote(parsed: List[Optional[str]]) -> Optional[str]:
     vals = [p for p in parsed if p is not None]
     if not vals:
         return None
-    c = Counter(vals)
-    # deterministic tie-break: (count desc, value asc)
-    return sorted(c.items(), key=lambda kv: (-kv[1], kv[0]))[0][0]
+    # most_common is stable, so a tie goes to the answer that appeared first (lowest agent index)
+    return Counter(vals).most_common(1)[0][0]
+
+
+def vote_is_tied(parsed: List[Optional[str]]) -> bool:
+    # True when two answers share the top count, i.e. majority_vote had no majority to report.
+    top = Counter(p for p in parsed if p is not None).most_common(2)
+    return len(top) == 2 and top[0][1] == top[1][1]
 
 
 
@@ -230,7 +259,7 @@ def summarize_other_responses(
         model=model,
         messages=messages,
         temperature=temperature,
-        max_tokens=max_tokens,
+        max_completion_tokens=max_tokens,
     )
     return (resp.choices[0].message.content or "").strip()
 
@@ -253,8 +282,10 @@ class DebateResult:
     task: TaskName
     final_text: str
     final_parsed: Optional[str]
-    agent_texts: List[str]
-    agent_parsed: List[Optional[str]]
+    agent_texts: List[str]                    # last round
+    agent_parsed: List[Optional[str]]         # last round
+    round_parsed: List[List[Optional[str]]]   # parsed answers of every round that ran, Round 1 first
+    tied: bool = False                        # vote had no majority; final answer is the first of the tied answers
 
 
 def _format_other(agent_texts: List[str], exclude_i: int) -> str:
@@ -271,7 +302,7 @@ def _chat(client: OpenAI, cfg: DebateConfig, messages: List[Dict[str, str]]) -> 
         model=cfg.model,
         messages=messages,
         temperature=cfg.temperature,
-        max_tokens=cfg.max_tokens,
+        max_completion_tokens=cfg.max_tokens,
     )
     return (resp.choices[0].message.content or "").strip()
 
@@ -311,6 +342,7 @@ def run_debate(
         a = _chat(client, cfg, histories[i])
         histories[i].append({"role": "assistant", "content": a})
         agent_texts.append(a)
+    round_parsed = [[parse_final(task, t) for t in agent_texts]]
 
     # Rounds 2..cfg.rounds: debate updates (synchronous snapshot)
     for _round in range(2, max(cfg.rounds, 1) + 1):
@@ -330,30 +362,23 @@ def run_debate(
             updated.append(a)
 
         agent_texts = updated
+        round_parsed.append([parse_final(task, t) for t in agent_texts])
 
-        # Early stop: if comparable task and everyone agrees (paper discusses consensus)
-        if spec.comparable:
-            parsed_now = [parse_final(task, t) for t in agent_texts]
-            if None not in parsed_now and all_agree(parsed_now):
-                break
+        # Early stop (repo addition): if comparable task and everyone agrees
+        if spec.comparable and all_agree(round_parsed[-1]):
+            break
 
-    agent_parsed = [parse_final(task, t) for t in agent_texts]
+    agent_parsed = round_parsed[-1]
 
     if spec.comparable:
         winner = majority_vote(agent_parsed)
-        if winner is None:
-            # fallback: return first agent response if parsing fails
-            return DebateResult(task=task, final_text=agent_texts[0], final_parsed=None,
-                               agent_texts=agent_texts, agent_parsed=agent_parsed)
-        # Return a full agent response that matches the winning parsed answer (end-to-end faithful output).
-        for txt, p in zip(agent_texts, agent_parsed):
-            if p == winner:
-                return DebateResult(task=task, final_text=txt, final_parsed=winner,
-                                   agent_texts=agent_texts, agent_parsed=agent_parsed)
-        # If parsing matched but no text aligns (should be rare), fall back safely.
-        return DebateResult(task=task, final_text=agent_texts[0], final_parsed=winner,
-                           agent_texts=agent_texts, agent_parsed=agent_parsed)
+        # Return the full response of the first agent whose parsed answer won the vote.
+        # If nothing parsed (winner is None), fall back to the first agent's response.
+        final_text = agent_texts[agent_parsed.index(winner)] if winner is not None else agent_texts[0]
+        return DebateResult(task=task, final_text=final_text, final_parsed=winner,
+                            agent_texts=agent_texts, agent_parsed=agent_parsed,
+                            round_parsed=round_parsed, tied=vote_is_tied(agent_parsed))
 
-    # Non-comparable outputs: paper doesn’t define a majority-vote merge here
+    # Non-comparable outputs: paper doesn't define a majority-vote merge here
     return DebateResult(task=task, final_text=agent_texts[0], final_parsed=None,
-                        agent_texts=agent_texts, agent_parsed=agent_parsed)
+                        agent_texts=agent_texts, agent_parsed=agent_parsed, round_parsed=round_parsed)

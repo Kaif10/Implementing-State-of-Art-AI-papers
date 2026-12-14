@@ -1,0 +1,24 @@
+{
+  "project": "Self_Consistency_Decoding",
+  "source_commit": "60065ac290348ced8ecfc5c372b0779d7322cd9a",
+  "commands": [
+    [
+      "self_consistency.py",
+      "--backend",
+      "openai",
+      "--num-samples",
+      "10",
+      "--seed",
+      "0",
+      "--question",
+      "Jim spends 2 hours watching TV and then decides to go to bed and reads for half as long. He does this 3 times a week. How many hours does he spend on TV and reading in 4 weeks?"
+    ]
+  ],
+  "backend": "OpenAI / gpt-4o-mini",
+  "capture": "Windows Graphics Capture / terminal window only",
+  "playback": "real time, no reconstructed frames",
+  "fps": 5,
+  "frames": 59,
+  "exit_code": 0,
+  "recorded_at": "2026-11-14T19:25:33.239908+00:00"
+}

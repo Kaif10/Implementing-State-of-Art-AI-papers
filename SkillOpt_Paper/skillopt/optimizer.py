@@ -58,6 +58,7 @@ class StepRecord:
     candidate_val_score: float
     accepted: bool
     num_edits: int
+    edits: str = ""             # human-readable summary of the applied edits
 
 
 @dataclass
@@ -74,7 +75,7 @@ class SkillOpt:
         self.config = config or SkillOptConfig()
 
     # --- scoring helpers -------------------------------------------------- #
-    def _score(self, skill: SkillDocument, examples: list[Example]) -> float:
+    def score(self, skill: SkillDocument, examples: list[Example]) -> float:
         """Fraction of examples the agent gets right with this skill."""
         if not examples:
             return 0.0
@@ -112,6 +113,14 @@ class SkillOpt:
         ) or "(none)"
         rejected_lines = "\n".join(f"- {r}" for r in rejected) or "(none)"
         meta_lines = "\n".join(f"- {m}" for m in meta_notes) or "(none)"
+        if skill.lines:
+            index_note = 'For "add", index is ignored. For "delete", text is ignored.'
+        else:
+            index_note = (
+                'The skill is empty, so there is no line to delete or replace: '
+                'only "add" is valid. Example operation (use your own rule text): '
+                '{"action": "add", "index": 0, "text": "Always state the unit of the answer."}'
+            )
 
         return f"""You are improving a SKILL document used by a fixed model to answer questions.
 The skill is a numbered list of short guidance lines. Improve it so the model
@@ -138,7 +147,7 @@ NOTES FROM EARLIER ACCEPTED EDITS:
 
 Return JSON with an "operations" list. Each operation is
 {{"action": "add"|"delete"|"replace", "index": <line number>, "text": "<line text>"}}.
-For "add", index is ignored. For "delete", text is ignored."""
+{index_note}"""
 
     @staticmethod
     def _summarize(operations: list[dict]) -> str:
@@ -163,9 +172,7 @@ For "add", index is ignored. For "delete", text is ignored."""
         rng = random.Random(cfg.seed)
 
         working = initial_skill.copy() if initial_skill else SkillDocument()
-        working_val = self._score(working, val_examples)
-        best = working.copy()
-        best_val = working_val
+        working_val = self.score(working, val_examples)
 
         rejected: list[str] = []
         meta_notes: list[str] = []
@@ -189,6 +196,9 @@ For "add", index is ignored. For "delete", text is ignored."""
                 # Nothing to fix in this batch.
                 if not failures:
                     history.append(StepRecord(epoch, step, train_score, working_val, False, 0))
+                    if verbose:
+                        print(f"epoch {epoch} step {step}: train={train_score:.2f} "
+                              "no failures -> skip")
                     continue
 
                 proposal = self.backend.propose_edits(
@@ -196,35 +206,35 @@ For "add", index is ignored. For "delete", text is ignored."""
                     _EDIT_SCHEMA,
                 )
                 operations = proposal.get("operations", []) if isinstance(proposal, dict) else []
-                operations = [
-                    op for op in operations
-                    if isinstance(op, dict) and isinstance(op.get("action"), str)
-                    and isinstance(op.get("text", ""), str)
-                ] if isinstance(operations, list) else []
-                candidate = working.apply(operations, cfg.learning_rate)
+                # Validate first, then cap at the learning rate; the same list
+                # is what gets applied, counted and reported.
+                edits = working.select_edits(operations, cfg.learning_rate)
+                candidate = working.apply(edits, cfg.learning_rate)
 
                 # The optimizer proposed nothing usable.
                 if candidate == working:
                     history.append(StepRecord(epoch, step, train_score, working_val, False, 0))
+                    if verbose:
+                        print(f"epoch {epoch} step {step}: train={train_score:.2f} "
+                              "no usable edit proposed -> skip")
                     continue
 
-                candidate_val = self._score(candidate, val_examples)
-                num_edits = min(len(operations), cfg.learning_rate)
+                candidate_val = self.score(candidate, val_examples)
+                summary = self._summarize(edits)
 
                 # The validation gate: strictly better, or it doesn't ship.
                 accepted = candidate_val > working_val
                 if accepted:
                     working = candidate
                     working_val = candidate_val
-                    meta_notes.append(self._summarize(operations))
-                    if working_val > best_val:
-                        best, best_val = working.copy(), working_val
+                    meta_notes.append(summary)
                 else:
-                    rejected.append(self._summarize(operations))
+                    rejected.append(summary)
                     rejected[:] = rejected[-cfg.rejected_buffer_size :]
 
                 history.append(
-                    StepRecord(epoch, step, train_score, candidate_val, accepted, num_edits)
+                    StepRecord(epoch, step, train_score, candidate_val, accepted,
+                               len(edits), summary)
                 )
 
                 if verbose:
@@ -234,8 +244,10 @@ For "add", index is ignored. For "delete", text is ignored."""
                         f"candidate_val={candidate_val:.3f} -> {mark} "
                         f"(working_val={working_val:.3f})"
                     )
+                    print(f"    edits: {summary}")
 
         if verbose:
-            print(f"done: best validation accuracy = {best_val:.3f}")
+            print(f"done: best validation accuracy = {working_val:.3f}")
 
-        return TrainingResult(best_skill=best, best_val_score=best_val, history=history)
+        # The gate is strict, so the working skill is always the best one seen.
+        return TrainingResult(best_skill=working, best_val_score=working_val, history=history)

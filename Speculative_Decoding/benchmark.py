@@ -7,13 +7,13 @@ the same continuation with both methods under identical sampling settings, and
 reports wall-clock latency, tokens/sec, the achieved speedup, and the draft
 acceptance rate.
 
-Default pair (runs on a Mac CPU/MPS, no GPU or training needed):
-    draft  = gpt2        (124M)
-    target = gpt2-large  (774M)
+Default pair (runs on a laptop CPU, no GPU or training needed):
+    draft  = distilgpt2  (82M)
+    target = gpt2        (124M)
 
 Example:
     python benchmark.py --max-new-tokens 128 --K 4 --temperature 0.7
-    python benchmark.py --draft distilgpt2 --target gpt2-large
+    python benchmark.py --draft gpt2 --target gpt2-large
 """
 
 import argparse
@@ -59,8 +59,8 @@ def validate_tokenizers(target_tokenizer, draft_tokenizer):
 
 def main():
     ap = argparse.ArgumentParser(description="Speculative decoding benchmark")
-    ap.add_argument("--draft", default="gpt2")
-    ap.add_argument("--target", default="gpt2-large")
+    ap.add_argument("--draft", default="distilgpt2")
+    ap.add_argument("--target", default="gpt2")
     ap.add_argument("--prompt", default="The future of artificial intelligence is")
     ap.add_argument("--max-new-tokens", type=int, default=128)
     ap.add_argument("--K", type=int, default=4, help="draft length per round")
@@ -140,12 +140,18 @@ def main():
     print(f"draft acceptance rate:  {stats['acceptance_rate'] * 100:>6.1f}%  "
           f"({stats['accepted']}/{stats['proposed']} drafted tokens accepted)")
     print(f"target forward passes:  {stats['target_forwards']}  "
-          f"(vs {n} for autoregressive)")
+          f"(vs {n} for autoregressive; {n - stats['target_forwards']} saved)")
     print(f"K (draft length):       {stats['K']}")
+    identical = torch.equal(base_ids, spec_ids)
+    print(f"outputs identical:      {identical}")
     print("=" * 64)
-    print("\nNote: speculative decoding is LOSSLESS — both methods sample from the")
-    print("same target distribution. Outputs differ only due to RNG ordering, not")
-    print("quality. With temperature 0 (greedy) the two outputs are identical.")
+    if args.temperature == 0:
+        print("\nGreedy decoding: speculative output must equal the target's own greedy")
+        print("output token for token. The line above is the measured torch.equal result.")
+    else:
+        print("\nNote: with temperature > 0 both methods sample from the same target")
+        print("distribution but consume random numbers differently, so the two texts")
+        print("normally differ. Use --temperature 0 to check token-for-token equality.")
 
 
 if __name__ == "__main__":

@@ -1,5 +1,9 @@
 .venv/
 **/.venv/
+venv/
+
+# Generated retrieval indexes (rebuild with the project's ingest command)
+faiss_index/
 
 __pycache__/
 *.pyc
@@ -11,3 +15,7 @@ logs/
 
 .pytest_cache/
 .benchmarks/
+
+# Default output files of training and evaluation commands
+SkillOpt_Paper/best_skill.md
+results.jsonl

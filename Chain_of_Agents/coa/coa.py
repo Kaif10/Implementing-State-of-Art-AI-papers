@@ -1,7 +1,9 @@
 # coa/coa.py
 from __future__ import annotations
 
+import math
 import random
+import re
 from typing import Any, Dict, List, Optional, Tuple
 
 from openai import OpenAI
@@ -47,16 +49,23 @@ def _trim_keep_head_tail(text: str, enc, max_tokens: int) -> str:
     return enc.decode(kept).strip()
 
 
-def _choose_order_indices(n: int, order: str, seed: int) -> List[int]:
+def _choose_order_indices(n: int, order: str, seed: int, perm_index: int = 0) -> List[int]:
     idxs = list(range(n))
     if order == "ltr":
         return idxs
     if order == "rtl":
         return list(reversed(idxs))
     if order == "perm":
+        # Draw distinct shuffles from Random(seed) and return the perm_index-th one,
+        # so perm_index 0, 1, 2, ... never repeat an order until all n! are used.
         rnd = random.Random(seed)
-        rnd.shuffle(idxs)
-        return idxs
+        distinct: List[List[int]] = []
+        target = perm_index % math.factorial(n)
+        while len(distinct) <= target:
+            candidate = rnd.sample(idxs, n)
+            if candidate not in distinct:
+                distinct.append(candidate)
+        return distinct[target]
     raise ValueError("order must be one of: ltr, rtl, perm")
 
 
@@ -111,6 +120,7 @@ def run_single_path(
     temperature: float = 0.0,
     order: str = "ltr",   # ltr | rtl | perm  (used in ablations; core defaults to ltr)
     seed: int = 0,
+    perm_index: int = 0,  # with order="perm": which distinct shuffle of the chunks to use
     retries: int = 0,
     # Practical robustness knobs (not in paper, but required in real systems):
     prev_cu_token_buffer: int = 1024,
@@ -142,6 +152,8 @@ def run_single_path(
         raise ValueError("k and max_output_tokens must be positive")
     if max_prev_cu_tokens < 0:
         raise ValueError("max_prev_cu_tokens must be nonnegative")
+    if not (x or "").strip():
+        raise ValueError("Input text is empty; nothing to chunk")
     query = (query or "")
     has_query = bool(query.strip())
 
@@ -158,7 +170,7 @@ def run_single_path(
         enc=enc,
         prev_cu_token_buffer=prev_cu_token_buffer,
     )
-    idxs = _choose_order_indices(len(chunks), order=order, seed=seed)
+    idxs = _choose_order_indices(len(chunks), order=order, seed=seed, perm_index=perm_index)
 
     # ---- Stage 1: worker chain ----
     cu_prev = ""
@@ -232,22 +244,28 @@ def run_single_path(
 # 2) OPTIONAL PAPER EXTRAS — Multi-path CoA (Section 5.6)
 
 
+def _vote_key(answer: str) -> str:
+    # Answers that differ only in case, spacing, or surrounding punctuation are the same vote.
+    return re.sub(r"\s+", " ", (answer or "").casefold()).strip(" .,;:!?\"'`*")
+
+
 def majority_vote(answers: List[str]) -> str:
     """
-    Majority vote over answer strings.
+    Majority vote over answer strings, compared after light normalization
+    (case, whitespace, surrounding punctuation). Returns the winning answer as first written.
     Deterministic tie-break: earliest appearance among the max-frequency answers.
     """
-    normalized = [(a or "").strip() for a in answers]
+    keys = [_vote_key(a) for a in answers]
     counts: Dict[str, int] = {}
-    for a in normalized:
-        counts[a] = counts.get(a, 0) + 1
+    for key in keys:
+        counts[key] = counts.get(key, 0) + 1
 
     best = ""
     best_n = -1
-    for a in normalized:
-        n = counts.get(a, 0)
+    for a, key in zip(answers, keys):
+        n = counts[key]
         if n > best_n:
-            best, best_n = a, n
+            best, best_n = (a or "").strip(), n
     return best
 
 
@@ -322,8 +340,8 @@ def run_multipath(
       - w/ judge: LLM judges the most reliable final CU and answers from it
 
     Paths supported here (matching paper terminology):
-      - bidir: 2-way (left-to-right, right-to-left)
-      - perm5: 5-way permutation of chunk order
+      - bidir: 2-way (left-to-right, right-to-left); judge only, since two paths cannot form a majority
+      - perm5: 5-way permutation of chunk order (fewer paths if the input has fewer than 5 distinct orders)
       - self5: 5-way self-consistency (same order, temperature > 0)
 
     Returns:
@@ -331,6 +349,14 @@ def run_multipath(
       - path_final_cus
       - final
     """
+    if selector not in {"vote", "judge"}:
+        raise ValueError("selector must be: vote, judge")
+    if mode == "bidir" and selector == "vote":
+        raise ValueError(
+            "bidir runs only 2 paths, so a majority vote can never outvote the first path. "
+            "Use selector=judge with bidir, or vote with perm5/self5."
+        )
+
     path_answers: List[str] = []
     path_final_cus: List[str] = []
 
@@ -358,7 +384,9 @@ def run_multipath(
             path_final_cus.append(r["final_cu"])
 
     elif mode == "perm5":
-        for j in range(5):
+        n_paths = 5
+        j = 0
+        while j < n_paths:
             r = run_single_path(
                 client,
                 model=model,
@@ -370,7 +398,8 @@ def run_multipath(
                 max_output_tokens=max_output_tokens,
                 temperature=temperature,
                 order="perm",
-                seed=seed + j,
+                seed=seed,
+                perm_index=j,
                 retries=retries,
                 prev_cu_token_buffer=prev_cu_token_buffer,
                 max_prev_cu_tokens=max_prev_cu_tokens,
@@ -378,6 +407,9 @@ def run_multipath(
             )
             path_answers.append(r["answer"])
             path_final_cus.append(r["final_cu"])
+            # l chunks have only l! distinct orders; never run the same order twice.
+            n_paths = min(5, math.factorial(len(r["chunks_used"])))
+            j += 1
 
     elif mode == "self5":
         if self_consistency_temperature is None:
@@ -410,7 +442,7 @@ def run_multipath(
     if selector == "vote":
         final = majority_vote(path_answers)
 
-    elif selector == "judge":
+    else:
         jm = judge_model or model
         candidates = [(f"path_{i+1}", cu) for i, cu in enumerate(path_final_cus)]
         final = _judge_select_and_answer(
@@ -423,9 +455,6 @@ def run_multipath(
             temperature=judge_temperature,
             retries=retries,
         )
-
-    else:
-        raise ValueError("selector must be: vote, judge")
 
     return {
         "path_answers": path_answers,

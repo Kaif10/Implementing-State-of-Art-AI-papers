@@ -1,5 +1,13 @@
 # SkillOpt — a minimal, honest reimplementation
 
+<!-- native-api-terminal-demo -->
+## Terminal demo
+
+![Actual terminal screen recording of SkillOpt_Paper](media/terminal-demo.gif)
+
+Screen recording of this implementation (OpenAI / gpt-4o-mini), at normal playback speed. The animation plays inline. Commands, source revision, and terminal output are saved in `media/`.
+
+
 A small Python implementation of the core idea in Microsoft's **SkillOpt**
 paper, runnable fully locally with an open-source LLM:
 
@@ -38,7 +46,8 @@ model unchanged at deployment — **zero extra model calls at inference time.**
 
 ## The training loop (`skillopt/optimizer.py`)
 
-Each step does four things, exactly as in the paper:
+Each step does four things, following the loop the paper describes (simplified;
+see [What this leaves out](#what-this-leaves-out)):
 
 1. **Roll out** — run the frozen agent on a batch of training questions with
    the current skill; score each answer right/wrong.
@@ -50,7 +59,8 @@ Each step does four things, exactly as in the paper:
    strictly beats** the current skill's validation score; otherwise discard it
    and remember it as a bad edit.
 
-Repeat over several epochs. The best-validation skill is saved as the artifact.
+Repeat over several epochs. Because the gate is strict, the current skill is
+always the best-validation skill; it is saved as the artifact.
 
 ---
 
@@ -69,8 +79,12 @@ This runs the whole loop end to end against a real, frozen open-source model
 with a chat template). It prints the training trace, the learned skill, a
 held-out before/after comparison, and writes `best_skill.md`. Validation selects
 edits; a separate test split measures the final result. Runs on CPU,
-CUDA, or Apple Silicon (auto-detected); greedy decoding, so runs are
-reproducible.
+CUDA, or Apple Silicon (auto-detected). The local backend decodes greedily, so
+its runs are reproducible on a given machine and library version.
+
+Steps with nothing to do are printed too: `no failures -> skip` when the batch
+was already correct, and `no usable edit proposed -> skip` when the optimizer
+returned no valid operation.
 
 ```bash
 python -m pip install pytest
@@ -84,12 +98,22 @@ weights. Default test runs make no model or API calls.
 ### Frozen OpenAI model via the API
 
 ```bash
-export OPENAI_API_KEY=...
+export OPENAI_API_KEY=...          # PowerShell: $env:OPENAI_API_KEY = "..."
 python train.py --backend openai --model gpt-4.1-mini
-python evaluate.py best_skill.md --backend openai
+python evaluate.py best_skill.md --backend openai --model gpt-4.1-mini
 ```
 
-Either way, the model's weights are never touched — only the skill document
+The OpenAI backend sends `temperature=0` and a fixed `seed`. The API only
+promises best-effort determinism for that, so repeated runs can propose
+different edits and end at different scores.
+
+`evaluate.py` rebuilds the training run's train/validation/test splits and
+draws its questions as one more split after them, so they are disjoint from
+everything the skill was trained or selected on. If you trained with a
+non-default `--seed`, `--train-size`, `--val-size` or `--test-size`, pass the
+same values to `evaluate.py`.
+
+Either way, the model's weights are never touched - only the skill document
 changes.
 
 ---
@@ -106,11 +130,67 @@ can't guess:
 
 A model with no skill gets these wrong; SkillOpt has to *discover the rules from
 the model's mistakes* and write them into the skill. That makes the skill
-causally responsible for the accuracy gain — the point of the paper. Training reports the measured before/after test scores for the selected model.
+responsible for any accuracy gain. Training reports the measured before/after
+test scores for the selected model.
 The generated train, validation, and test splits contain distinct questions.
 
 Swap in your own task by providing `generate(n, seed) -> [Example]` and
 `grade(predicted, gold) -> bool` (see `skillopt/task.py`).
+
+---
+
+## Results
+
+One run with the OpenAI backend, `gpt-4o-mini` as both the frozen agent and the
+optimizer, starting from an empty skill (24 train / 20 validation / 40 test
+questions, 2 epochs, batch size 8, seed 0):
+
+```bash
+python train.py --backend openai --model gpt-4o-mini --train-size 24 --val-size 20 \
+    --test-size 40 --epochs 2 --batch-size 8 --seed 0 \
+    --out results/best_skill.md --results results/train_results.json
+python evaluate.py results/best_skill.md --backend openai --model gpt-4o-mini \
+    --seed 0 --train-size 24 --val-size 20 --test-size 40 --eval-size 100
+```
+
+| Split (exact-match accuracy)             | No skill | Trained skill |
+| ---------------------------------------- | -------- | ------------- |
+| validation, 20 questions (used by the gate) | 0.000 | 0.950         |
+| test, 40 questions (`train.py`)          | 0.000    | 0.950         |
+| fresh evaluation, 100 questions (`evaluate.py`) | 0.000 | 0.980    |
+
+The trace had 6 steps: 2 accepted, 3 rejected by the validation gate, and 1
+skipped because the batch had no failures. The first proposal ("Always state the
+answer in USD format." and two similar lines) scored 0.000 on validation and was
+rejected; the next one spelled the format out and was accepted at 0.750. The
+learned skill (`results/best_skill.md`):
+
+```
+- Always format the answer as 'USD <amount>.00'.
+- For negative results, format as '(USD <amount>.00)'.
+- Ensure all numerical answers are rounded to two decimal places.
+- Always round the final result to the nearest cent before formatting.
+- When calculating percentages, ensure to multiply the base value by the percentage and round the result.
+```
+
+Everything above is copied from `results/`: `train_log.txt` (console output),
+`train_results.json` (config, per-step trace, accuracies), `best_skill.md`, and
+`eval_log.txt`. This is a single run on a toy task whose rules are easy to
+state, so read it as the mechanism working, not as a benchmark; API runs are
+not exactly repeatable (see above).
+
+There are no local-backend results: the default 1.5B model does not fit the
+8 GB development machine, and the 0.5B model that does fit is too weak an
+optimizer for this task (in a trial it proposed no valid edit, so the skill
+stayed empty).
+
+Demo command (at most 67 short API calls; prints the start accuracy, each
+proposed edit with ACCEPT/reject, and the final test accuracy):
+
+```bash
+python train.py --backend openai --model gpt-4o-mini --train-size 12 --val-size 8 \
+    --test-size 10 --epochs 1 --batch-size 4
+```
 
 ---
 
@@ -125,12 +205,16 @@ skillopt/
   optimizer.py   the SkillOpt loop: rollout -> reflect -> edit -> gate
 train.py         end-to-end: split data, train, report, save best_skill.md
 evaluate.py      score a saved skill on a fresh test set (no-skill vs skill)
-tests/           offline end-to-end tests
+results/         logs, trace and skill from the run reported under Results
+tests/           offline logic tests (scripted backends; no model or API calls)
 ```
 
 ---
 
 ## How this maps to the paper, term by term
+
+Each row names the closest piece of this code. These are simplified analogues,
+not line-by-line ports of the official implementation.
 
 | Paper term                        | Here                                                            |
 | --------------------------------- | --------------------------------------------------------------- |
@@ -141,8 +225,8 @@ tests/           offline end-to-end tests
 | bounded add/delete/replace edits  | `SkillDocument.apply(operations, max_edits)`                    |
 | textual learning-rate budget      | `config.learning_rate` (max edits per step)                     |
 | held-out validation gate          | accept edit iff `candidate_val > working_val` (`optimizer.py`)  |
-| rejected-edit buffer              | `rejected` list fed back into the reflection prompt             |
-| epoch-wise slow / meta update     | `meta_notes` carried across steps; best-by-validation tracked   |
+| rejected-edit buffer              | `rejected` list (last 10 summaries) fed back into the reflection prompt |
+| epoch-wise slow / meta update     | not implemented; only a `meta_notes` log of accepted edits is fed back |
 | deployable `best_skill.md`        | `SkillDocument.save(...)`; no extra inference calls         |
 
 ---
@@ -152,10 +236,11 @@ tests/           offline end-to-end tests
 To stay minimal and readable, this implementation deliberately simplifies parts
 of the paper. Being honest about the gaps:
 
-- **Simplified "slow/meta update."** The paper describes an epoch-wise
-  slow/meta update with an optimizer-side meta-skill memory. Here that's a
-  lightweight `meta_notes` log plus the rejected-edit buffer; it is not a full
-  separate meta-skill that's itself optimized.
+- **No "slow/meta update."** The paper describes an epoch-wise slow/meta
+  update with an optimizer-side meta-skill memory. Here there is only a
+  `meta_notes` log of accepted edits plus the rejected-edit buffer, both pasted
+  into the reflection prompt; nothing is updated per epoch and there is no
+  separate meta-skill that is itself optimized.
 - **One task, exact-match grading.** The paper spans six benchmarks, seven
   models, and three execution harnesses (direct chat, Codex CLI, Claude Code).
   This ships one self-contained demo task with exact-match scoring. The

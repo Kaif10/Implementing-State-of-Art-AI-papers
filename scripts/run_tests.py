@@ -10,10 +10,11 @@ CORE = [
     ("CAMEL_Paper", "tests"),
     ("Chain_of_Agents", "tests"),
     ("Multiagent_Debate", "tests"),
-    ("Program_of_Thoughts", "test_scoring.py"),
-    ("Reflexion_Paper", "test_judge.py"),
+    ("Program_of_Thoughts", "test_scoring.py test_pipeline.py"),
+    ("Reflexion_Paper", "test_judge.py test_reflexion.py"),
     ("SkillOpt_Paper", "tests"),
-    ("Self_Consistency_Decoding", "test_answer_parsing.py"),
+    ("Self_Consistency_Decoding", "test_answer_parsing.py test_self_consistency.py"),
+    ("Least_to_Most_Prompting", "test_least_to_most.py"),
     ("IRCOT-multihop", "tests"),
     ("FLARE-Active_RAG", "tests"),
     ("Self-RAG", "tests"),
@@ -33,7 +34,7 @@ def main():
     for project, tests in CORE + (MODELS if args.include_models else []):
         print(f"\nTesting {project}", flush=True)
         try:
-            result = subprocess.run([sys.executable, "-m", "pytest", tests, "-q", "-p", "no:cacheprovider"], cwd=ROOT / project, env=env, timeout=180)
+            result = subprocess.run([sys.executable, "-m", "pytest", *tests.split(), "-q", "-p", "no:cacheprovider"], cwd=ROOT / project, env=env, timeout=180)
             if result.returncode:
                 failures.append(project)
         except subprocess.TimeoutExpired:

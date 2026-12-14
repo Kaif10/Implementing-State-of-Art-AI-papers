@@ -1,0 +1,24 @@
+
+Q: Jim spends 2 hours watching TV and then decides to go to bed and reads for half as long. He does
+   this 3 times a week. How many hours does he spend on TV and reading in 4 weeks?
+
+Greedy CoT (one path)
+  12         ... 4 weeks: 4. In 4 weeks, he spends 3 hours/week * 4 weeks = 12 hours. The answer is 12.
+
+Sampled paths (m=10, temperature=0.7, seed=0)
+  [ 1] 36         ... Total time spent in 4 weeks: 9 hours/week * 4 weeks = 36 hours. The answer is 36.
+  [ 2] 36         ...pent on TV and reading in 4 weeks. 9 hours * 4 weeks = 36 hours. The answer is 36.
+  [ 3] 36         ...s: - Total hours in 4 weeks = 9 hours/week * 4 weeks = 36 hours. The answer is 36.
+  [ 4] 36         ...us, Jim spends a total of 36 hours on TV and reading in 4 weeks. The answer is 36.
+  [ 5] 36         ...5. **Total time in 4 weeks**: 9 hours/week * 4 weeks = 36 hours. The answer is 36.
+  [ 6] 12         ...o find the total for 4 weeks: 3 hours/week * 4 weeks = 12 hours. The answer is 12.
+  [ 7] 12         ...): 4. Total time in 4 weeks = 3 hours/week * 4 weeks = 12 hours. The answer is 12.
+  [ 8] 12         ...r one week * 4 - Total time in 4 weeks = 3 hours * 4 = 12 hours. The answer is 12.
+  [ 9] 36         ... 5. In 4 weeks, he will spend 4 weeks * 9 hours/week = 36 hours. The answer is 36.
+  [10] 36         ...eks: 5. In 4 weeks, he spends 4 weeks * 9 hours/week = 36 hours. The answer is 36.
+
+Votes (10/10 paths parsed)
+  36         ####### 7
+  12         ### 3
+
+Self-consistency answer: 36   (greedy CoT: 12)

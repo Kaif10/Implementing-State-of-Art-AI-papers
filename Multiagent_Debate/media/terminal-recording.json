@@ -1,15 +1,15 @@
 {
   "project": "Multiagent_Debate",
-  "source_commit": "1425b5d0ad4d33897afc81374a2e48eadf770d19",
+  "source_commit": "60065ac290348ced8ecfc5c372b0779d7322cd9a",
   "commands": [
     [
       "run_mad.py",
       "--task",
-      "arithmetic",
+      "gsm8k",
       "--query",
-      "(12 * 13) + (7 * 8)",
+      "Alice has 4 brothers and she also has 1 sister. How many sisters does Alice's brother have?",
       "--agents",
-      "2",
+      "3",
       "--rounds",
       "2",
       "--temperature",
@@ -21,7 +21,7 @@
   "capture": "Windows Graphics Capture / terminal window only",
   "playback": "real time, no reconstructed frames",
   "fps": 5,
-  "frames": 88,
+  "frames": 106,
   "exit_code": 0,
-  "recorded_at": "2026-11-09T16:40:35.580210+00:00"
+  "recorded_at": "2026-11-14T19:24:09.476606+00:00"
 }

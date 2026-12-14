@@ -2,51 +2,55 @@
   {
     "docs": [
       {
-        "title": "wikipedia_ulm.txt",
-        "text": "Ulm is a city in the German state of Baden-Württemberg, situated on the river Danube on the border with Bavaria. The city, which has an estimated population of more than 126,000, forms an urban district and is the administrative seat of the Alb-Donau district. Ulm is famous for having the church with the tallest steeple in the world, the Ulm Minster. The city is also known as the birthplace of Albert Einstein, who was born there on March 14, 1879."
+        "title": "The Magic Flute",
+        "text": "The Magic Flute is an opera in two acts by Wolfgang Amadeus Mozart to a German libretto by Emanuel Schikaneder. It premiered on 30 September 1791 at Schikaneder's theatre in Vienna, two months before the composer's death."
       },
       {
-        "title": "wikipedia_quantum_mechanics.txt",
-        "text": "Quantum mechanics is a fundamental theory in physics that describes the physical properties of nature at the scale of atoms and subatomic particles."
+        "title": "Ludwig van Beethoven",
+        "text": "Ludwig van Beethoven was a German composer and pianist. He was born in Bonn, where he was baptised on 17 December 1770, and moved to Vienna at the age of 21."
       },
       {
-        "title": "wikipedia_albert_einstein.txt",
-        "text": "Einstein was born in Ulm, in the Kingdom of Württemberg in the German Empire, on 14 March 1879."
+        "title": "Wolfgang Amadeus Mozart",
+        "text": "Wolfgang Amadeus Mozart was a prolific and influential composer of the Classical period. He was born in Salzburg on 27 January 1756 and showed prodigious ability from his earliest childhood."
       }
     ],
-    "question": "What city was Albert Einstein born in?",
-    "cot": "Albert Einstein was born in Ulm, Germany. answer is: Ulm"
+    "question": "In which city was the composer of the opera The Magic Flute born?",
+    "cot": "The Magic Flute is an opera by Wolfgang Amadeus Mozart. Wolfgang Amadeus Mozart was born in Salzburg. So the answer is: Salzburg."
   },
   {
     "docs": [
       {
-        "title": "wikipedia_albert_einstein.txt",
-        "text": "His mass–energy equivalence formula E = mc², which arises from relativity theory, has been called \"the world's most famous equation\"."
+        "title": "Academy Award for Best Picture",
+        "text": "The Academy Award for Best Picture is one of the Academy Awards presented annually by the Academy of Motion Picture Arts and Sciences. The first winner, honoured at the 1929 ceremony, was the silent film Wings."
       },
       {
-        "title": "wikipedia_quantum_mechanics.txt",
-        "text": "Quantum mechanics differs from classical physics in that energy, momentum, angular momentum, and other quantities of a bound system are restricted to discrete values."
+        "title": "Clara Bow",
+        "text": "Clara Bow was an American actress who rose to stardom in the silent film era of the 1920s. Her appearance in the film It brought her global fame and the nickname The It Girl."
+      },
+      {
+        "title": "Wings (1927 film)",
+        "text": "Wings is a 1927 American silent war film directed by William A. Wellman. It stars Clara Bow, Charles Rogers and Richard Arlen as fighter pilots and the woman who loves one of them."
       }
     ],
-    "question": "What is Einstein's most famous equation?",
-    "cot": "Einstein's mass–energy equivalence formula E = mc² is called the world's most famous equation. answer is: E = mc²"
+    "question": "Who directed the film that won the first Academy Award for Best Picture?",
+    "cot": "The first Academy Award for Best Picture was won by the film Wings. Wings was directed by William A. Wellman. So the answer is: William A. Wellman."
   },
   {
     "docs": [
       {
-        "title": "wikipedia_nobel_prize.txt",
-        "text": "Albert Einstein received the Nobel Prize in Physics in 1921 for his services to theoretical physics, and especially for his discovery of the law of the photoelectric effect."
+        "title": "Mount Fuji",
+        "text": "Mount Fuji is an active stratovolcano on the Japanese island of Honshu. At 3,776 metres it is the tallest mountain in Japan."
       },
       {
-        "title": "wikipedia_albert_einstein.txt",
-        "text": "He received the 1921 Nobel Prize in Physics for his services to theoretical physics, and especially for his discovery of the law of the photoelectric effect."
+        "title": "Japan",
+        "text": "Japan is an island country in East Asia. Its capital and largest city is Tokyo, and its currency is the Japanese yen."
       },
       {
-        "title": "wikipedia_quantum_mechanics.txt",
-        "text": "Quantum mechanics is a fundamental theory in physics that describes the physical properties of nature at the scale of atoms and subatomic particles."
+        "title": "Mount Everest",
+        "text": "Mount Everest is Earth's highest mountain above sea level. It lies in the Himalayas on the border between Nepal and China."
       }
     ],
-    "question": "What year did Einstein receive the Nobel Prize in Physics?",
-    "cot": "Einstein received the Nobel Prize in Physics in 1921 for his discovery of the law of the photoelectric effect. answer is: 1921"
+    "question": "What is the currency of the country where Mount Fuji is located?",
+    "cot": "Mount Fuji is located in Japan. The currency of Japan is the Japanese yen. So the answer is: Japanese yen."
   }
 ]

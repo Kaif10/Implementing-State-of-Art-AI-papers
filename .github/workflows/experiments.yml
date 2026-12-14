@@ -1,0 +1,146 @@
+name: Model experiments
+# Measured runs for the two projects that need more memory than a laptop:
+# speculative decoding against a large target, and s1 budget forcing with a
+# reasoning model. Runs on a hosted CPU runner; results are uploaded as artifacts.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['experiments/**']
+permissions:
+  contents: read
+env:
+  PYTHONIOENCODING: utf-8
+  TOKENIZERS_PARALLELISM: 'false'
+  HF_HUB_DISABLE_PROGRESS_BARS: '1'
+jobs:
+  speculative-decoding:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {draft: distilgpt2, target: gpt2-xl}
+          - {draft: distilgpt2, target: gpt2-large}
+          - {draft: gpt2, target: gpt2-xl}
+    defaults:
+      run:
+        working-directory: Speculative_Decoding
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install CPU dependencies
+        run: |
+          python -m pip install torch==2.5.1 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install transformers==4.57.1
+      - name: Machine
+        run: |
+          mkdir -p out
+          { lscpu | grep -E 'Model name|^CPU\(s\)|Thread'; free -g | head -2; } | tee out/machine_${{ matrix.draft }}_${{ matrix.target }}.txt
+      - name: Speedup against draft length
+        run: >
+          python experiment.py --draft ${{ matrix.draft }} --target ${{ matrix.target }}
+          --Ks 1 2 3 4 6 8 --max-new-tokens 96 --repeats 3
+          --output out/experiment_${{ matrix.draft }}_${{ matrix.target }}.json
+          | tee out/experiment_${{ matrix.draft }}_${{ matrix.target }}.txt
+      - name: Greedy output equals the target's output
+        run: >
+          python benchmark.py --draft ${{ matrix.draft }} --target ${{ matrix.target }}
+          --max-new-tokens 96 --K 4 --temperature 0
+          | tee out/benchmark_${{ matrix.draft }}_${{ matrix.target }}.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: speculative-${{ matrix.draft }}-${{ matrix.target }}
+          path: Speculative_Decoding/out
+
+  speculative-distribution-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    defaults:
+      run:
+        working-directory: Speculative_Decoding
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install CPU dependencies
+        run: |
+          python -m pip install torch==2.5.1 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install transformers==4.57.1
+      - name: Sampled output follows the target distribution
+        run: |
+          mkdir -p out
+          python verify_lossless.py --draft distilgpt2 --target gpt2 --samples 1000 | tee out/verify_lossless_1000.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: speculative-distribution-check
+          path: Speculative_Decoding/out
+
+  s1-scaling:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: cap32, args: '--thinking-caps 32 --waits'}
+          - {name: cap128, args: '--thinking-caps 128 --waits'}
+          - {name: cap512, args: '--thinking-caps 512 --waits'}
+          - {name: waits0, args: '--thinking-caps --waits 0'}
+          - {name: waits2, args: '--thinking-caps --waits 2'}
+    defaults:
+      run:
+        working-directory: S1_Test_Time_Scaling
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install CPU dependencies
+        run: |
+          python -m pip install torch==2.5.1 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install transformers==4.57.1
+      - name: Accuracy at this thinking budget
+        run: >
+          python evaluate.py --model deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B
+          --num-samples 50 ${{ matrix.args }} --max-thinking-tokens 1024 --answer-max-tokens 256
+          --output out/gsm8k_${{ matrix.name }}.jsonl
+          | tee out_${{ matrix.name }}.txt
+      - name: Keep the console log with the results
+        if: always()
+        run: mkdir -p out && mv out_${{ matrix.name }}.txt out/ || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: s1-${{ matrix.name }}
+          path: S1_Test_Time_Scaling/out
+
+  s1-demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: S1_Test_Time_Scaling
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install CPU dependencies
+        run: |
+          python -m pip install torch==2.5.1 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install transformers==4.57.1
+      - name: One question at three thinking budgets
+        run: |
+          mkdir -p out
+          python demo.py --model deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B --budgets 0 1 2 --max-thinking-tokens 1024 --answer-max-tokens 256 --show-thinking --output out/demo_r1-distill-1.5b.json | tee out/demo_r1-distill-1.5b.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: s1-demo
+          path: S1_Test_Time_Scaling/out

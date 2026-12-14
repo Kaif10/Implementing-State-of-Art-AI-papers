@@ -1,0 +1,58 @@
+{
+  "model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "device": "cpu",
+  "dtype": "torch.float32",
+  "config": {
+    "question": "A shirt costs 12 dollars and a hat costs 9 dollars. How much do 1 shirt and 1 hat cost together?",
+    "model": "Qwen/Qwen2.5-0.5B-Instruct",
+    "device": null,
+    "dtype": null,
+    "think_open": "<think>",
+    "think_close": "</think>",
+    "system_prompt": "Reason briefly inside <think> </think> tags, then give the final answer.",
+    "budgets": [
+      0,
+      1,
+      2
+    ],
+    "max_thinking_tokens": 160,
+    "answer_max_tokens": 40,
+    "sample": false,
+    "temperature": 0.6,
+    "top_p": 0.95,
+    "show_thinking": true,
+    "output": "results/demo_qwen0.5b_shirt_hat.json"
+  },
+  "runs": [
+    {
+      "num_ignore": 0,
+      "question": "A shirt costs 12 dollars and a hat costs 9 dollars. How much do 1 shirt and 1 hat cost together?",
+      "thinking": "The total cost of 1 shirt and 1 hat is 21 dollars.",
+      "answer": "21.",
+      "thinking_tokens": 20,
+      "waits_injected": 0,
+      "capped": false,
+      "full_text": "<|im_start|>system\nReason briefly inside <think> </think> tags, then give the final answer.<|im_end|>\n<|im_start|>user\nA shirt costs 12 dollars and a hat costs 9 dollars. How much do 1 shirt and 1 hat cost together?<|im_end|>\n<|im_start|>assistant\n<think>\nThe total cost of 1 shirt and 1 hat is 21 dollars.\n</think>\nFinal Answer:21."
+    },
+    {
+      "num_ignore": 1,
+      "question": "A shirt costs 12 dollars and a hat costs 9 dollars. How much do 1 shirt and 1 hat cost together?",
+      "thinking": "The total cost of 1 shirt and 1 hat is 21 dollars.\n Wait, I'm not sure what you mean by \"total cost\". Could you please clarify your question or provide more context?",
+      "answer": "The total cost of 1 shirt and 1 hat is 21 dollars.",
+      "thinking_tokens": 45,
+      "waits_injected": 1,
+      "capped": false,
+      "full_text": "<|im_start|>system\nReason briefly inside <think> </think> tags, then give the final answer.<|im_end|>\n<|im_start|>user\nA shirt costs 12 dollars and a hat costs 9 dollars. How much do 1 shirt and 1 hat cost together?<|im_end|>\n<|im_start|>assistant\n<think>\nThe total cost of 1 shirt and 1 hat is 21 dollars.\n Wait, I'm not sure what you mean by \"total cost\". Could you please clarify your question or provide more context?\n</think>\nFinal Answer:The total cost of 1 shirt and 1 hat is 21 dollars."
+    },
+    {
+      "num_ignore": 2,
+      "question": "A shirt costs 12 dollars and a hat costs 9 dollars. How much do 1 shirt and 1 hat cost together?",
+      "thinking": "The total cost of 1 shirt and 1 hat is 21 dollars.\n Wait, I'm not sure what you mean by \"total cost\". Could you please clarify your question or provide more context? Wait, I'm not sure what you mean by \"total cost\". Could you please clarify your question or provide more context?",
+      "answer": "The total cost of 1 shirt and 1 hat is 21 dollars.",
+      "thinking_tokens": 70,
+      "waits_injected": 2,
+      "capped": false,
+      "full_text": "<|im_start|>system\nReason briefly inside <think> </think> tags, then give the final answer.<|im_end|>\n<|im_start|>user\nA shirt costs 12 dollars and a hat costs 9 dollars. How much do 1 shirt and 1 hat cost together?<|im_end|>\n<|im_start|>assistant\n<think>\nThe total cost of 1 shirt and 1 hat is 21 dollars.\n Wait, I'm not sure what you mean by \"total cost\". Could you please clarify your question or provide more context? Wait, I'm not sure what you mean by \"total cost\". Could you please clarify your question or provide more context?\n</think>\nFinal Answer:The total cost of 1 shirt and 1 hat is 21 dollars."
+    }
+  ]
+}

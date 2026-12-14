@@ -1,0 +1,33 @@
+task: number-formatting (Compute a simple arithmetic result and format it using a fixed set of house rules for currency answers.)
+backend: openai  model: gpt-4o-mini
+
+start: validation accuracy = 0.000
+epoch 0 step 0: train=0.00 candidate_val=0.000 -> reject (working_val=0.000)
+    edits: add: "Always state the answer in USD format."; add: "For negative results, enclose the absolute value in parentheses."; add: "Ensure to include two decimal places in the answer."
+epoch 0 step 1: train=0.00 candidate_val=0.750 -> ACCEPT (working_val=0.750)
+    edits: add: "Always format the answer as 'USD <amount>.00'."; add: "For negative results, use parentheses around the absolute value."; add: "Ensure all numerical answers are rounded to two decimal places."
+epoch 0 step 2: train=0.50 candidate_val=0.950 -> ACCEPT (working_val=0.950)
+    edits: add: "Always round the final result to the nearest cent before formatting."; add: "When calculating percentages, ensure to multiply the base value by the percentage and round the result."; replace: "For negative results, format as '(USD <amount>.00)'."
+epoch 1 step 0: train=0.88 candidate_val=0.950 -> reject (working_val=0.950)
+    edits: add: "When calculating percentages, always round the final result to the nearest cent before formatting."
+epoch 1 step 1: train=0.88 candidate_val=0.950 -> reject (working_val=0.950)
+    edits: add: "When calculating percentages, always round the intermediate result to two decimal places before applying any further calculations."
+epoch 1 step 2: train=1.00 no failures -> skip
+done: best validation accuracy = 0.950
+
+=== trained skill ===
+# Skill
+
+- Always format the answer as 'USD <amount>.00'.
+- For negative results, format as '(USD <amount>.00)'.
+- Ensure all numerical answers are rounded to two decimal places.
+- Always round the final result to the nearest cent before formatting.
+- When calculating percentages, ensure to multiply the base value by the percentage and round the result.
+
+=== test results (held-out) ===
+no skill:      0.000
+trained skill: 0.950
+improvement:   +0.950
+
+saved deployable skill to results/best_skill.md
+saved run record to results/train_results.json

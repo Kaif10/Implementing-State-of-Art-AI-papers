@@ -4,16 +4,31 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from coa.chunking import chunk_text
 from coa.coa import _fit_manager_prompt, run_single_path
+from coa.llm import get_encoder
 
 class Encoder:
     def encode(self, text): return list(text)
     def decode(self, tokens): return "".join(tokens)
 
-@pytest.mark.parametrize("text", ["x" * 101, "????" * 30, "One. Two. Three."])
+# Multi-byte text written as escapes so the file stays ASCII: Japanese, accented Latin, and an emoji.
+UNICODE_TEXT = "\u65e5\u672c\u8a9e\u306e\u6587\u7ae0 caf\u00e9 na\u00efve \U0001f600 " * 12
+
+@pytest.mark.parametrize("text", ["x" * 101, UNICODE_TEXT, "One. Two. Three."])
 def test_chunks_respect_budget_and_preserve_text(text):
     chunks = chunk_text(text, "", 10, "", Encoder())
     assert all(0 < len(c) <= 10 for c in chunks)
     assert "".join(chunks).replace(" ", "") == text.replace(" ", "")
+
+def test_oversized_unicode_sentence_survives_real_tokenizer():
+    try:
+        enc = get_encoder("gpt-4o-mini")
+    except Exception as e:  # tiktoken downloads its vocabulary on first use
+        pytest.skip(f"tiktoken vocabulary unavailable: {e}")
+    chunks = chunk_text(UNICODE_TEXT, "", 16, "", enc)
+    assert len(chunks) > 1
+    assert all(0 < len(enc.encode(c)) <= 16 for c in chunks)
+    assert "\ufffd" not in "".join(chunks)
+    assert "".join(chunks).replace(" ", "") == UNICODE_TEXT.replace(" ", "")
 
 def test_buffers_are_per_call():
     enc = Encoder()

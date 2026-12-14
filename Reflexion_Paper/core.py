@@ -1,13 +1,10 @@
 from dataclasses import dataclass
+import argparse
 import json
 import re
 import textwrap
+from typing import Callable
 
-from openai import OpenAI
-import os
-
-# Set your OpenAI API key here or in environment variable OPENAI_API_KEY
-# os.environ["OPENAI_API_KEY"] = "your_key_here"
 
 @dataclass
 class Task:
@@ -33,9 +30,12 @@ class Attempt:
 # LLM
 
 class LLM:
-    def __init__(self, model: str):
+    def __init__(self, model: str, client=None):
+        if client is None:
+            from openai import OpenAI  # reads OPENAI_API_KEY from the environment
+            client = OpenAI()
         self.model = model
-        self.client = OpenAI()
+        self.client = client
 
     def call(self, system: str, user: str, *, temperature=0.0, max_tokens=500, json_object=False) -> str:
         text_arg = {"format": {"type": "json_object"}} if json_object else None
@@ -62,54 +62,57 @@ def _strip_code_fences(text: str) -> str:
     return "\n".join(lines).strip()
 
 
-def _extract_first_json_object(text: str) -> str:
-    start = text.find("{")
-    if start == -1:
-        return ""
-    depth = 0
-    for i in range(start, len(text)):
-        ch = text[i]
-        if ch == "{":
-            depth += 1
-        elif ch == "}":
-            depth -= 1
-            if depth == 0:
-                return text[start : i + 1]
-    return ""
+def _json_objects(text: str):
+    """Yield every JSON object that starts at a '{' in text, outermost first.
+
+    Uses the real JSON decoder, so braces inside string values are handled and
+    prose before or after the object is ignored.
+    """
+    decoder = json.JSONDecoder()
+    for start in (m.start() for m in re.finditer(r"\{", text)):
+        try:
+            obj, _end = decoder.raw_decode(text, start)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(obj, dict):
+            yield obj
 
 
 def _clean_json(text: str) -> str:
-    s = text.strip()
     # Remove trailing commas before } or ]
-    return re.sub(r",\s*([}\]])", r"\1", s)
+    return re.sub(r",\s*([}\]])", r"\1", text)
 
 
 def parse_json_object(raw: str, required_keys: tuple[str, ...] = ()) -> dict | None:
     if not raw:
         return None
-    candidates = []
-    stripped = _strip_code_fences(raw)
-    if stripped:
-        candidates.append(stripped)
-    extracted = _extract_first_json_object(stripped or raw)
-    if extracted:
-        candidates.append(extracted)
-
-    for cand in candidates:
-        try:
-            obj = json.loads(_clean_json(cand))
-        except json.JSONDecodeError:
-            continue
-        if not isinstance(obj, dict):
-            continue
-        if any(k not in obj for k in required_keys):
-            continue
-        return obj
+    text = _strip_code_fences(raw)
+    # The trailing-comma repair can also alter string values, so it is only
+    # tried when the text does not parse as it is.
+    for candidate in (text, _clean_json(text)):
+        for obj in _json_objects(candidate):
+            if all(k in obj for k in required_keys):
+                return obj
     return None
 
 # Roles.
 
-# Actor 
+# Actor
+# The actor replies in two plain-text sections rather than JSON. With JSON
+# output, a task that asks for a structured deliverable (a plan, a table) made
+# the model nest the deliverable as a JSON object, or drop the schema keys
+# altogether, so the "answer" was no longer the text the task asked for.
+_ACTOR_SECTIONS = re.compile(r"^TRAJECTORY:\s*(.*?)\s*^ANSWER:\s*(.*)", re.DOTALL | re.MULTILINE)
+
+
+def parse_actor_output(raw: str) -> tuple[str, str]:
+    """Split the actor reply into (answer, trajectory); raw text on a format miss."""
+    m = _ACTOR_SECTIONS.search(raw)
+    if not m or not m.group(2).strip():
+        return raw.strip(), "PARSE_ERROR: actor reply did not follow the TRAJECTORY/ANSWER format"
+    return m.group(2).strip(), m.group(1).strip()
+
+
 def actor(llm: LLM, task: Task, memory: list[str]) -> tuple[str, str]:
     mem = ""
     if memory:
@@ -117,49 +120,45 @@ def actor(llm: LLM, task: Task, memory: list[str]) -> tuple[str, str]:
     else:
         mem = "REFLECTIONS: none"
 
-    user = textwrap.dedent(f"""\
+    user = textwrap.dedent("""\
     {mem}
 
     TASK:
-    {task.instruction}
+    {instruction}
 
     CONTEXT:
-    {task.context}
+    {context}
 
     Solve the task. Treat the reflections as distilled lessons to avoid repeating mistakes,
     but do not mention them in the answer.
     First write a brief, high-level trajectory (3-7 steps). Then give the final answer.
 
-    Output ONLY valid JSON in this schema:
-    {{
-      "trajectory": "1) ...\\n2) ...",
-      "answer": "..."
-    }}
-    Rules: JSON only, no extra keys, double quotes, no trailing commas.
-    """)
+    Reply in exactly this format, with both headers on their own lines:
+    TRAJECTORY:
+    1) ...
+    2) ...
+    ANSWER:
+    <the final answer as plain text, exactly as it should be delivered>
+    """).format(mem=mem, instruction=task.instruction, context=task.context)
     raw = llm.call(
         "You are the Actor, an expert problem solver. Follow the task and constraints exactly.",
         user,
         temperature=0.7,
         max_tokens=2000,
-        json_object=True,
     )
-    obj = parse_json_object(raw, required_keys=("answer", "trajectory"))
-    if not obj:
-        return raw.strip(), "PARSE_ERROR: actor JSON invalid"
-    return str(obj["answer"]).strip(), str(obj["trajectory"]).strip()
+    return parse_actor_output(raw)
 
 
 #Judge (The original paper uses different hard evaluation criteria for each task; here we use a generic LLM based evaluator)
 def judge(llm: LLM, task: Task, answer: str) -> EvalResult:
-    user = textwrap.dedent(f"""\
+    user = textwrap.dedent("""\
     You are grading whether the CANDIDATE ANSWER fully satisfies the TASK and any constraints in the CONTEXT.
 
     TASK:
-    {task.instruction}
+    {instruction}
 
     CONTEXT:
-    {task.context}
+    {context}
 
     CANDIDATE ANSWER:
     {answer}
@@ -181,17 +180,11 @@ def judge(llm: LLM, task: Task, answer: str) -> EvalResult:
     Notes:
     - If passed=false, must_fix must list the concrete problems to fix.
     - Be strict and specific.
-    """)
-    '''
-    raw = llm.call(
-        "You are the Evaluator. Judge only against the task and context, and output JSON only.",
-        user,
-        temperature=0.0,
-        max_tokens=250,
-    )
-    '''
+    """).format(instruction=task.instruction, context=task.context, answer=answer)
+    # A verdict cut off by the token limit is invalid JSON and fails closed,
+    # so the cap leaves room for several must_fix items.
     raw = llm.call("You are the Evaluator. Judge only against the task and context, and output JSON only.",
-        user, temperature=0.0, max_tokens=200, json_object=True)
+        user, temperature=0.0, max_tokens=600, json_object=True)
 
 
     obj = parse_json_object(raw, required_keys=("passed",))
@@ -214,9 +207,9 @@ def judge(llm: LLM, task: Task, answer: str) -> EvalResult:
 
 # reflector agent
 def reflect(llm: LLM, task: Task, trajectory: str, answer: str, ev: EvalResult) -> str:
-    user = textwrap.dedent(f"""\
+    user = textwrap.dedent("""\
     TASK:
-    {task.instruction}
+    {instruction}
 
     TRAJECTORY (step history):
     {trajectory}
@@ -225,7 +218,7 @@ def reflect(llm: LLM, task: Task, trajectory: str, answer: str, ev: EvalResult) 
     {answer}
 
     EVALUATOR FEEDBACK:
-    {ev.feedback}
+    {feedback}
 
     Write a concise self-reflection in first person:
     - what went wrong (if anything)
@@ -233,7 +226,7 @@ def reflect(llm: LLM, task: Task, trajectory: str, answer: str, ev: EvalResult) 
     - the concrete change for the next attempt
     Keep it brief (2-4 sentences).
     Output ONLY the reflection.
-    """)
+    """).format(instruction=task.instruction, trajectory=trajectory, answer=answer, feedback=ev.feedback)
     return llm.call(
         "You are the Self-Reflector. Be concise, actionable, and generalize lessons.",
         user,
@@ -244,47 +237,91 @@ def reflect(llm: LLM, task: Task, trajectory: str, answer: str, ev: EvalResult) 
 
 # Entire Reflexion loop (core)
 
-def reflexion_run(actor_llm: LLM, judge_llm: LLM, reflect_llm: LLM, task: Task, *, trials: int = 4, omega: int = 3):
+def reflexion_run(actor_llm: LLM, judge_llm: LLM, reflect_llm: LLM, task: Task, *, trials: int = 4, omega: int = 3,
+                  on_trial: Callable[[int, Attempt, list[str]], None] | None = None):
+    """Run up to `trials` attempts; return (passed, memory, attempts).
+
+    The actor sees the most recent `omega` reflections; omega=0 means no
+    memory (plain retries, no reflection calls). No reflection is generated
+    after the last trial, since no attempt would read it. `on_trial(t,
+    attempt, memory_seen_by_actor)` is called after each trial.
+    """
     memory: list[str] = []
     attempts: list[Attempt] = []
 
     for t in range(1, trials + 1):
-        ans, traj = actor(actor_llm, task, memory)
+        seen = list(memory)
+        ans, traj = actor(actor_llm, task, seen)
         ev = judge(judge_llm, task, ans)
         att = Attempt(answer=ans, trajectory=traj, eval=ev)
-
-        if ev.passed:
-            attempts.append(att)
-            return True, memory, attempts
-
-        att.reflection = reflect(reflect_llm, task, traj, ans, ev)
-        memory.append(att.reflection)
-        memory = memory[-omega:]
         attempts.append(att)
+
+        if not ev.passed and t < trials and omega > 0:
+            att.reflection = reflect(reflect_llm, task, traj, ans, ev)
+            memory = (memory + [att.reflection])[-omega:]
+        if on_trial:
+            on_trial(t, att, seen)
+        if ev.passed:
+            return True, memory, attempts
 
     return False, memory, attempts
 
 
 # Demo Run
 
+DEFAULT_TASK = (
+    "Design a 48-hour emergency response plan for a coastal city facing a major hurricane landfall.\n\n"
+    "Output requirements:\n"
+    "- Use exactly 8 time blocks labeled: T-24, T-18, T-12, T-6, T+0, T+6, T+12, T+18\n"
+    "- For each block include: Objective, 2-3 Actions, Lead agency\n"
+    "- Include at least 3 decision triggers written as IF/THEN\n"
+    "- Include a resource table with totals that sum to exactly 120 units across: Medical, Shelter, Power, Transport\n"
+    "- Include a communication plan with exactly 4 channels\n"
+    "- End with a 3-item risk/mitigation list\n"
+    "- Output ONLY the plan (no preamble)"
+)
+
+
+def _block(label: str, text: str, width: int = 106) -> str:
+    """Wrap text under a fixed-width label so the trace stays within the terminal."""
+    lines = []
+    for paragraph in text.splitlines():
+        lines += textwrap.wrap(paragraph, width - 10) or [""]
+    return "\n".join(f"{label if i == 0 else '':<10}{line}" for i, line in enumerate(lines or [""]))
+
+
+def print_trial(t: int, att: Attempt, seen: list[str]) -> None:
+    lines = att.answer.splitlines() or [""]
+    print(f"\n=== Trial {t} ===")
+    print(_block("Memory", f"{len(seen)} reflection(s) in the actor prompt"))
+    print(_block("Answer", f"{len(lines)} lines, {len(att.answer)} chars. Starts: {textwrap.shorten(lines[0], 60)}"))
+    print(_block("Judge", ("PASS. " if att.eval.passed else "FAIL. ") + att.eval.feedback))
+    if att.reflection:
+        print(_block("Reflect", att.reflection))
+
+
+def main(argv: list[str] | None = None, client=None) -> bool:
+    ap = argparse.ArgumentParser(description="Reflexion: actor -> evaluator -> self-reflection -> retry.")
+    ap.add_argument("--task", default=DEFAULT_TASK, help="Task instruction for the actor.")
+    ap.add_argument("--model", default="gpt-4o-mini")
+    ap.add_argument("--max-trials", type=int, default=5)
+    ap.add_argument("--omega", type=int, default=3, help="Reflections kept in memory; 0 = no memory.")
+    ap.add_argument("--show-answer", action="store_true", help="Print the final answer in full.")
+    args = ap.parse_args(argv)
+    if args.max_trials < 1 or args.omega < 0:
+        ap.error("--max-trials must be at least 1 and --omega at least 0")
+
+    llm = LLM(args.model, client)
+    print(_block("Task", args.task.splitlines()[0]))
+    print(_block("Setup", f"{args.model} as actor, evaluator and reflector | max trials {args.max_trials} | omega {args.omega}"))
+
+    ok, _memory, attempts = reflexion_run(llm, llm, llm, Task(args.task), trials=args.max_trials,
+                                          omega=args.omega, on_trial=print_trial)
+    print(f"\nResult: {'PASSED' if ok else 'NOT PASSED'} after {len(attempts)} trial(s)")
+    if args.show_answer:
+        print("\n" + attempts[-1].answer)
+    return ok
+
+
 if __name__ == "__main__":
-    task = Task(
-        instruction=(
-            "Design a 48-hour emergency response plan for a coastal city facing a major hurricane landfall.\n\n"
-            "Output requirements:\n"
-            "- Use exactly 8 time blocks labeled: T-24, T-18, T-12, T-6, T+0, T+6, T+12, T+18\n"
-            "- For each block include: Objective, 2-3 Actions, Lead agency\n"
-            "- Include at least 3 decision triggers written as IF/THEN\n"
-            "- Include a resource table with totals that sum to exactly 120 units across: Medical, Shelter, Power, Transport\n"
-            "- Include a communication plan with exactly 4 channels\n"
-            "- End with a 3-item risk/mitigation list\n"
-            "- Output ONLY the plan (no preamble)"
-        )
-    )
-
-    actor_llm = LLM("gpt-4o-mini")
-    judge_llm = LLM("gpt-4o-mini")
-    reflect_llm = LLM("gpt-4o-mini")
-
-    ok, memory, attempts = reflexion_run(actor_llm, judge_llm, reflect_llm, task, trials=5, omega=3)
-    print(attempts[-1].answer)
+    raise SystemExit(0 if main() else 2)

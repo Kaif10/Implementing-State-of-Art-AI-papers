@@ -19,7 +19,7 @@ The core methodology of the paper is pretty simple, build communicative agents l
 1) Use a task specifier to refine a preliminary task into a clear instruction with roles and constraints.
 2) Initialize the User and Assistant role prompts for the selected mode (AI Society or Code, the 2 modes they experiment on in the paper).
 3) Alternate turns between User and Assistant, conditioning each response on the role prompt and conversation history.
-4) Stop when a termination rule fires: max messages, user no-instruct rounds, `<CAMEL_TASK_DONE>`, role reversal, or token limit.
+4) Stop when a termination rule fires: max messages, user no-instruct rounds, `<CAMEL_TASK_DONE>`, or role reversal.
 
 
 ## Run the code
@@ -29,7 +29,7 @@ The core methodology of the paper is pretty simple, build communicative agents l
 ```bash
 python -m venv .venv
 . .venv/bin/activate  # PowerShell: .\.venv\Scripts\Activate.ps1
-pip install openai
+pip install -r requirements.txt
 ```
 
 2) Set your API key
@@ -49,6 +49,21 @@ python run.py --mode ai_society --task "Draft a basic trading strategy" --assist
 ```bash
 python run.py --mode code --task "Build a simple backtest function" --domain Finance --language Python
 ```
+
+Every run ends with a `=== TERMINATED: <reason> ... ===` line naming the rule that stopped the conversation: `task_done`, `max_messages`, `user_no_instruct`, or `role_reversal`. Use `--model` to pick another chat model (default `gpt-4o-mini`).
+
+## Demo command
+
+```bash
+python run.py --mode code --task "Write a Python function add(a, b) and demonstrate add(2, 3)." --max-messages 6
+```
+
+Prints the specified task, each User instruction and Assistant solution, and the termination reason. With `gpt-4o-mini` the user agent usually keeps refining the task, so this run ends with `max_messages after 3 turn(s)`; it ends with `task_done` when the user agent sends `<CAMEL_TASK_DONE>` first.
+
+## Exceptions in this repo
+
+- The paper also stops a conversation when the model's token limit is reached. This repo has no token-limit rule; `--max-messages` bounds the conversation instead.
+- The user's instruction format is parsed leniently (markdown bold, list prefixes, a missing `Input:` line) so formatting noise does not count as a no-instruct round.
 
 ## Files
 

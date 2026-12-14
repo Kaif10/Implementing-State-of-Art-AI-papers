@@ -1,0 +1,41 @@
+
+Task: concatenate the last letters of "blaze, cloud, brown, crane, zebra, lemon, frost, vivid"
+Gold: "edneantd"
+
+Stage 1 - decompose into subproblems (prefix lists)
+  1. "blaze, cloud"
+  2. "blaze, cloud, brown"
+  3. "blaze, cloud, brown, crane"
+  4. "blaze, cloud, brown, crane, zebra"
+  5. "blaze, cloud, brown, crane, zebra, lemon"
+  6. "blaze, cloud, brown, crane, zebra, lemon, frost"
+  7. "blaze, cloud, brown, crane, zebra, lemon, frost, vivid"
+
+Stage 2 - solve subproblems 1..n in order; each prompt contains the earlier Q/A
+  A1: The last letter of "blaze" is "e". The last letter of "cloud" is "d". Concatenating "e", "d"
+      leads to "ed". So, "blaze, cloud" outputs "ed".
+  A2: "blaze, cloud" outputs "ed". The last letter of "brown" is "n". Concatenating "ed", "n" leads
+      to "edn". So, "blaze, cloud, brown" outputs "edn".
+  A3: "blaze, cloud, brown" outputs "edn". The last letter of "crane" is "e". Concatenating "edn",
+      "e" leads to "edne". So, "blaze, cloud, brown, crane" outputs "edne".
+  A4: "blaze, cloud, brown, crane" outputs "edne". The last letter of "zebra" is "a". Concatenating
+      "edne", "a" leads to "ednea". So, "blaze, cloud, brown, crane, zebra" outputs "ednea".
+  A5: "blaze, cloud, brown, crane, zebra" outputs "ednea". The last letter of "lemon" is "n".
+      Concatenating "ednea", "n" leads to "ednean". So, "blaze, cloud, brown, crane, zebra, lemon"
+      outputs "ednean".
+  A6: "blaze, cloud, brown, crane, zebra, lemon" outputs "ednean". The last letter of "frost" is
+      "t". Concatenating "ednean", "t" leads to "edneant". So, "blaze, cloud, brown, crane, zebra,
+      lemon, frost" outputs "edneant".
+  A7: "blaze, cloud, brown, crane, zebra, lemon, frost" outputs "edneant". The last letter of
+      "vivid" is "d". Concatenating "edneant", "d" leads to "edneantd". So, "blaze, cloud, brown,
+      crane, zebra, lemon, frost, vivid" outputs "edneantd".
+
+Chain-of-thought baseline (one call)
+  The last letter of "blaze" is "e". The last letter of "cloud" is "d". The last letter of "brown"
+  is "n". The last letter of "crane" is "e". The last letter of "zebra" is "a". The last letter of
+  "lemon" is "n". The last letter of "frost" is "t". The last letter of "vivid" is "d".
+  Concatenating "e", "d", "n", "e", "a", "n", "t", "d" leads to "edneandtd". So, "blaze, cloud,
+  brown, crane, zebra, lemon, frost, vivid" outputs "edneandtd".
+
+Least-to-most answer: "edneantd"   CORRECT
+CoT baseline answer:  "edneandtd"   INCORRECT

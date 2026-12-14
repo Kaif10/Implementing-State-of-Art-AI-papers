@@ -37,7 +37,13 @@ def main():
     enc = get_encoder(tok_model)
     client = OpenAI()
 
+    try:
+        run(args, client, enc, x, req)
+    except ValueError as e:
+        raise SystemExit(f"error: {e}")
 
+
+def run(args, client, enc, x, req):
     if args.multipath == "none":
         r = run_single_path(
             client,
@@ -53,10 +59,15 @@ def main():
             seed=args.seed,
             retries=args.retries,
         )
-        print(r["answer"])
         if args.debug:
-            print("\n--- final CU ---\n")
-            print(r["final_cu"])
+            # Show the chain: each worker reads its chunk plus the previous CU and writes the next CU.
+            chunks, cus = r["chunks_used"], r["communication_units"]
+            print(f"--- {len(chunks)} chunk(s), order={args.order}, k={args.k} ---")
+            for i, chunk in enumerate(chunks, start=1):
+                print(f"\n--- worker {i}: chunk of {len(enc.encode(chunk))} tokens + CU{i - 1} -> CU{i} ---")
+                print(cus[i])
+            print(f"\n--- manager: CU{len(chunks)} -> answer ---")
+        print(r["answer"])
         return
 
     r = run_multipath(
@@ -77,11 +88,12 @@ def main():
         seed=args.seed,
         retries=args.retries,
     )
-    print(r["final"])
     if args.debug:
-        print("\n--- path answers ---")
+        print(f"--- {len(r['path_answers'])} path answers ({args.multipath}, selector={args.selector}) ---")
         for i, a in enumerate(r["path_answers"], start=1):
             print(f"[path_{i}] {a}")
+        print("\n--- final ---")
+    print(r["final"])
 
 
 if __name__ == "__main__":

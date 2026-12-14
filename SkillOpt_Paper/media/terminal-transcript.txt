@@ -1,0 +1,26 @@
+task: number-formatting (Compute a simple arithmetic result and format it using a fixed set of house rules for currency answers.)
+backend: openai  model: gpt-4o-mini
+
+start: validation accuracy = 0.000
+epoch 0 step 0: train=0.00 candidate_val=0.875 -> ACCEPT (working_val=0.875)
+    edits: add: "Always format monetary answers with 'USD' followed by the amount and two decimal places."; add: "For subtraction, ensure the result is expressed as a positive value with 'USD'."; add: "For multiplication, always include 'USD' before the product."; add: "For percentage calculations, express the result in 'USD' with two decimal places."
+epoch 0 step 1: train=0.75 candidate_val=1.000 -> ACCEPT (working_val=1.000)
+    edits: replace: "For subtraction, ensure the result is expressed as a positive value and enclosed in parentheses with 'USD'."
+epoch 0 step 2: train=0.75 candidate_val=0.875 -> reject (working_val=1.000)
+    edits: replace: "For subtraction, ensure the result is expressed as a positive value with 'USD' in parentheses."
+done: best validation accuracy = 1.000
+
+=== trained skill ===
+# Skill
+
+- Always format monetary answers with 'USD' followed by the amount and two decimal places.
+- For subtraction, ensure the result is expressed as a positive value and enclosed in parentheses with 'USD'.
+- For multiplication, always include 'USD' before the product.
+- For percentage calculations, express the result in 'USD' with two decimal places.
+
+=== test results (held-out) ===
+no skill:      0.000
+trained skill: 0.800
+improvement:   +0.800
+
+saved deployable skill to best_skill.md

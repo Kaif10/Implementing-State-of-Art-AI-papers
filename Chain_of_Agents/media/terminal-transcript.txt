@@ -1,21 +1,33 @@
-4
+--- 2 chunk(s), order=ltr, k=1350 ---
 
---- final CU ---
-
+--- worker 1: chunk of 218 tokens + CU0 -> CU1 ---
 ### Summary of Operation "Midnight Lantern"
 
 **Current Source Text:**
-- The internal dossier contains field chatter, logistics, and personnel snapshots related to Operation "Midnight Lantern."
-- Codenames in circulation include "Lantern," "Cinder," and "Orchid." Known identities are Mira Vance as "Orchid" and Jonas Pike as "Cinder." The identity of "Lantern" remains unknown.
-- The document includes filler content that is irrelevant, such as observations about the weather and miscellaneous notes.
-- A final encrypted note reveals that the dead-drop locker code is: UMBRA-9-DELTA.
+- The dossier contains internal chatter and logistics, with codenames in circulation: "Lantern," "Cinder," and "Orchid."
+- Personnel aliases are identified: "Orchid" is Mira Vance, "Cinder" is Jonas Pike, and "Lantern" remains unknown.
+- The document includes irrelevant filler notes about the environment and miscellaneous observations.
 
 **Previous Source Text Summary:**
-- The previous summary confirmed that Jonas Pike is known by the codename "Cinder."
+- The previous text did not provide specific information regarding the clearance tier of the agent codenamed Cinder.
 
-**Security Clearance Information:**
-- The badge routing table indicates that Jonas Pike has a Badge ID of JP-44.
-- The security clearance mapping shows that JP-44 corresponds to Clearance Tier 4.
+**Evidence for Query:**
+- The agent codenamed "Cinder" is identified as Jonas Pike, but the current source text does not specify his clearance tier. Therefore, the clearance tier of Cinder remains unknown based on the available information.
 
-### Conclusion:
-Jonas Pike, known as "Cinder," is a personnel member in Operation "Midnight Lantern" with a security clearance tier of 4. This information is derived from the badge routing table and security clearance mapping provided in the current source text.
+--- worker 2: chunk of 129 tokens + CU1 -> CU2 ---
+### Summary of Operation "Midnight Lantern"
+
+**Current Source Text:**
+- The dossier contains internal chatter and logistics, with codenames in circulation: "Lantern," "Cinder," and "Orchid."
+- Personnel aliases are identified: "Orchid" is Mira Vance, "Cinder" is Jonas Pike, and "Lantern" remains unknown.
+- The document includes irrelevant filler notes about the environment and miscellaneous observations.
+- The badge routing table indicates that Mira Vance has Badge ID MV-17 with Clearance Tier 2, and Jonas Pike has Badge ID JP-44 with Clearance Tier 4.
+
+**Previous Source Text Summary:**
+- The previous text did not provide specific information regarding the clearance tier of the agent codenamed Cinder.
+
+**Evidence for Query:**
+- The agent codenamed "Cinder" is identified as Jonas Pike, who holds Badge ID JP-44, corresponding to Clearance Tier 4. Therefore, the clearance tier of Cinder is confirmed to be Tier 4 based on the current source text.
+
+--- manager: CU2 -> answer ---
+Tier 4

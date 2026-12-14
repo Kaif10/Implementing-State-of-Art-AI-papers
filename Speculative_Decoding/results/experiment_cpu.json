@@ -1,0 +1,303 @@
+{
+  "config": {
+    "draft": "distilgpt2",
+    "target": "gpt2",
+    "prompt": "The key idea behind speculative decoding is",
+    "max_new_tokens": 96,
+    "temperature": 0.7,
+    "top_k": 0,
+    "Ks": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      8
+    ],
+    "seed": 0,
+    "device": null,
+    "dtype": null,
+    "repeats": 3,
+    "output": "results\\experiment_cpu.json"
+  },
+  "device": "cpu",
+  "dtype": "float32",
+  "torch_version": "2.5.1+cpu",
+  "threads": 10,
+  "platform": "Windows-11-10.0.26200-SP0",
+  "processor": "Intel64 Family 6 Model 154 Stepping 4, GenuineIntel",
+  "cost_ratio": 0.5952420151818623,
+  "draft_decode_seconds": 0.01808000006712973,
+  "target_decode_seconds": 0.030374200083315372,
+  "baseline": [
+    {
+      "seconds": 3.5848677000030875,
+      "target_forwards": 96
+    },
+    {
+      "seconds": 3.5745178000070155,
+      "target_forwards": 96
+    },
+    {
+      "seconds": 3.7730851999949664,
+      "target_forwards": 96
+    }
+  ],
+  "baseline_median_seconds": 3.5848677000030875,
+  "baseline_tokens_per_second": 26.7792309322649,
+  "results": [
+    {
+      "K": 1,
+      "runs": [
+        {
+          "seconds": 5.236213600030169,
+          "proposed": 54,
+          "accepted": 42,
+          "acceptance_rate": 0.7777777777777778,
+          "target_forwards": 54,
+          "K": 1
+        },
+        {
+          "seconds": 5.666708099888638,
+          "proposed": 57,
+          "accepted": 40,
+          "acceptance_rate": 0.7017543859649122,
+          "target_forwards": 57,
+          "K": 1
+        },
+        {
+          "seconds": 5.305022800108418,
+          "proposed": 54,
+          "accepted": 43,
+          "acceptance_rate": 0.7962962962962963,
+          "target_forwards": 54,
+          "K": 1
+        }
+      ],
+      "median_seconds": 5.305022800108418,
+      "acceptance_rate": 0.7586094866796621,
+      "mean_target_forwards": 55,
+      "tokens_per_second": 18.09605794682693,
+      "speedup": 0.6757497253225423,
+      "predicted_speedup": 0.8028405878803185,
+      "paper_formula_speedup": 1.1024092080969767
+    },
+    {
+      "K": 2,
+      "runs": [
+        {
+          "seconds": 5.767075499985367,
+          "proposed": 74,
+          "accepted": 52,
+          "acceptance_rate": 0.7027027027027027,
+          "target_forwards": 44,
+          "K": 2
+        },
+        {
+          "seconds": 5.8382400998380035,
+          "proposed": 72,
+          "accepted": 58,
+          "acceptance_rate": 0.8055555555555556,
+          "target_forwards": 39,
+          "K": 2
+        },
+        {
+          "seconds": 4.823579500196502,
+          "proposed": 70,
+          "accepted": 58,
+          "acceptance_rate": 0.8285714285714286,
+          "target_forwards": 38,
+          "K": 2
+        }
+      ],
+      "median_seconds": 5.767075499985367,
+      "acceptance_rate": 0.778943228943229,
+      "mean_target_forwards": 40.333333333333336,
+      "tokens_per_second": 16.646218694422082,
+      "speedup": 0.6216092888002218,
+      "predicted_speedup": 0.8563999990862319,
+      "paper_formula_speedup": 1.0891180897874857
+    },
+    {
+      "K": 3,
+      "runs": [
+        {
+          "seconds": 5.183689099969342,
+          "proposed": 83,
+          "accepted": 61,
+          "acceptance_rate": 0.7349397590361446,
+          "target_forwards": 35,
+          "K": 3
+        },
+        {
+          "seconds": 6.753724799957126,
+          "proposed": 85,
+          "accepted": 58,
+          "acceptance_rate": 0.6823529411764706,
+          "target_forwards": 40,
+          "K": 3
+        },
+        {
+          "seconds": 6.031446399865672,
+          "proposed": 83,
+          "accepted": 59,
+          "acceptance_rate": 0.7108433734939759,
+          "target_forwards": 37,
+          "K": 3
+        }
+      ],
+      "median_seconds": 6.031446399865672,
+      "acceptance_rate": 0.7093786912355303,
+      "mean_target_forwards": 37.333333333333336,
+      "tokens_per_second": 15.916580142722987,
+      "speedup": 0.5943628546683143,
+      "predicted_speedup": 0.7600098520332383,
+      "paper_formula_speedup": 0.9224055034669861
+    },
+    {
+      "K": 4,
+      "runs": [
+        {
+          "seconds": 6.08980179997161,
+          "proposed": 83,
+          "accepted": 68,
+          "acceptance_rate": 0.8192771084337349,
+          "target_forwards": 29,
+          "K": 4
+        },
+        {
+          "seconds": 6.794147599954158,
+          "proposed": 91,
+          "accepted": 66,
+          "acceptance_rate": 0.7252747252747253,
+          "target_forwards": 34,
+          "K": 4
+        },
+        {
+          "seconds": 5.223339300137013,
+          "proposed": 85,
+          "accepted": 66,
+          "acceptance_rate": 0.7764705882352941,
+          "target_forwards": 30,
+          "K": 4
+        }
+      ],
+      "median_seconds": 6.08980179997161,
+      "acceptance_rate": 0.7736741406479181,
+      "mean_target_forwards": 31,
+      "tokens_per_second": 15.764059841889688,
+      "speedup": 0.5886673848761055,
+      "predicted_speedup": 0.8031852527301628,
+      "paper_formula_speedup": 0.9445913825167275
+    },
+    {
+      "K": 5,
+      "runs": [
+        {
+          "seconds": 7.485833999933675,
+          "proposed": 91,
+          "accepted": 65,
+          "acceptance_rate": 0.7142857142857143,
+          "target_forwards": 31,
+          "K": 5
+        },
+        {
+          "seconds": 8.505424999864772,
+          "proposed": 93,
+          "accepted": 63,
+          "acceptance_rate": 0.6774193548387096,
+          "target_forwards": 33,
+          "K": 5
+        },
+        {
+          "seconds": 5.692881599999964,
+          "proposed": 90,
+          "accepted": 67,
+          "acceptance_rate": 0.7444444444444445,
+          "target_forwards": 29,
+          "K": 5
+        }
+      ],
+      "median_seconds": 7.485833999933675,
+      "acceptance_rate": 0.7120498378562895,
+      "mean_target_forwards": 31,
+      "tokens_per_second": 12.824222391366222,
+      "speedup": 0.47888688154651166,
+      "predicted_speedup": 0.6606634757826833,
+      "paper_formula_speedup": 0.7595653575178944
+    },
+    {
+      "K": 6,
+      "runs": [
+        {
+          "seconds": 6.186700399965048,
+          "proposed": 90,
+          "accepted": 68,
+          "acceptance_rate": 0.7555555555555555,
+          "target_forwards": 28,
+          "K": 6
+        },
+        {
+          "seconds": 5.0431745001114905,
+          "proposed": 88,
+          "accepted": 73,
+          "acceptance_rate": 0.8295454545454546,
+          "target_forwards": 23,
+          "K": 6
+        },
+        {
+          "seconds": 6.52234090003185,
+          "proposed": 93,
+          "accepted": 68,
+          "acceptance_rate": 0.7311827956989247,
+          "target_forwards": 29,
+          "K": 6
+        }
+      ],
+      "median_seconds": 6.186700399965048,
+      "acceptance_rate": 0.7720946019333116,
+      "mean_target_forwards": 26.666666666666668,
+      "tokens_per_second": 15.517156770763032,
+      "speedup": 0.5794474385770063,
+      "predicted_speedup": 0.7103366175416306,
+      "paper_formula_speedup": 0.8028284978583777
+    },
+    {
+      "K": 8,
+      "runs": [
+        {
+          "seconds": 8.533714100020006,
+          "proposed": 93,
+          "accepted": 65,
+          "acceptance_rate": 0.6989247311827957,
+          "target_forwards": 31,
+          "K": 8
+        },
+        {
+          "seconds": 7.616424300009385,
+          "proposed": 96,
+          "accepted": 74,
+          "acceptance_rate": 0.7708333333333334,
+          "target_forwards": 26,
+          "K": 8
+        },
+        {
+          "seconds": 6.8509899999480695,
+          "proposed": 92,
+          "accepted": 72,
+          "acceptance_rate": 0.782608695652174,
+          "target_forwards": 25,
+          "K": 8
+        }
+      ],
+      "median_seconds": 7.616424300009385,
+      "acceptance_rate": 0.750788920056101,
+      "mean_target_forwards": 27.333333333333332,
+      "tokens_per_second": 12.604339808101514,
+      "speedup": 0.47067594435339827,
+      "predicted_speedup": 0.5833576991380327,
+      "paper_formula_speedup": 0.6436219931335548
+    }
+  ]
+}

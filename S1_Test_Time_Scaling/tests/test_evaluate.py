@@ -1,0 +1,60 @@
+"""Offline tests for the accuracy-vs-compute evaluation (fake forcer, no model)."""
+import json
+from pathlib import Path
+import sys
+from types import SimpleNamespace
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+import evaluate as ev
+
+
+class FakeForcer:
+    """Answers correctly only when it is allowed at least 100 thinking tokens."""
+
+    def __init__(self):
+        self.calls = []
+
+    def generate(self, question, num_ignore, max_thinking_tokens, answer_max_tokens, system_prompt):
+        self.calls.append((question, num_ignore, max_thinking_tokens))
+        enough = max_thinking_tokens >= 100
+        used = min(max_thinking_tokens, 100) + 20 * num_ignore
+        return SimpleNamespace(answer="The answer is 18." if enough else "I am not sure.",
+                               thinking_tokens=used, waits_injected=num_ignore,
+                               capped=not enough)
+
+
+def test_number_parsing_and_grading():
+    assert ev.is_correct("So she makes $1,234.50 in total.", "1234.5")
+    assert ev.is_correct("3 apples, then 18", "18")
+    assert not ev.is_correct("18 apples, then 3", "18")
+    assert not ev.is_correct("no number here", "18")
+
+
+def test_parse_gsm8k_takes_the_answer_after_the_marker():
+    line = json.dumps({"question": "Q", "answer": "16 - 3 = <<16-3=13>>13\n#### 13"})
+    assert ev.parse_gsm8k([line, ""]) == [("Q", "13")]
+
+
+def test_settings_cover_caps_then_waits():
+    settings = ev.build_settings([32, 128], [0, 2], 2048)
+    assert [s["name"] for s in settings] == ["cap=32", "cap=128", "waits=0", "waits=2"]
+    assert settings[0] == {"name": "cap=32", "num_ignore": 0, "max_thinking_tokens": 32}
+    assert settings[3] == {"name": "waits=2", "num_ignore": 2, "max_thinking_tokens": 2048}
+
+
+def test_evaluate_runs_every_setting_on_the_same_questions(tmp_path):
+    forcer = FakeForcer()
+    data = [("q1", "18"), ("q2", "18"), ("q3", "7")]
+    out = tmp_path / "rows.jsonl"
+    summaries = ev.evaluate(forcer, data, ev.build_settings([32, 128], [1], 2048), out)
+
+    assert [s["correct"] for s in summaries] == [0, 2, 2]
+    assert summaries[0]["capped"] == 3 and summaries[1]["capped"] == 0
+    assert summaries[2]["mean_thinking_tokens"] == 120
+    assert summaries[2]["mean_waits_injected"] == 1
+    rows = [json.loads(line) for line in out.read_text(encoding="utf-8").splitlines()]
+    assert len(rows) == 9
+    assert [r["index"] for r in rows[:3]] == [0, 1, 2]
+    assert {r["setting"] for r in rows} == {"cap=32", "cap=128", "waits=1"}
+    assert [question for question, _, _ in forcer.calls[:3]] == ["q1", "q2", "q3"]

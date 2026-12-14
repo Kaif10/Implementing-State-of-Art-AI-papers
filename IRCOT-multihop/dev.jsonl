@@ -3,3 +3,5 @@
 {"question": "What did the first recipient of the physics prize later awarded to the developer of relativity discover?", "answer": "X-rays", "supporting_documents": ["wikipedia_albert_einstein.txt", "wikipedia_nobel_prize.txt"]}
 {"question": "What is the name of the famous church in the birthplace of the scientist whose photoelectric-effect explanation contributed to quantum mechanics?", "answer": "Ulm Minster", "supporting_documents": ["wikipedia_quantum_mechanics.txt", "wikipedia_ulm.txt"]}
 {"question": "Whose older theory of mechanics was superseded by the theory developed by the 1921 Nobel Physics laureate?", "answer": "Isaac Newton", "supporting_documents": ["wikipedia_nobel_prize.txt", "wikipedia_relativity.txt"]}
+{"question": "In which city did the first winner of the Nobel Prize in Physics die?", "answer": "Munich", "supporting_documents": ["wikipedia_nobel_prize.txt", "wikipedia_wilhelm_rontgen.txt"]}
+{"question": "Where is the scientist whose theory of mechanics was superseded by relativity buried?", "answer": "Westminster Abbey", "supporting_documents": ["wikipedia_relativity.txt", "wikipedia_isaac_newton.txt"]}

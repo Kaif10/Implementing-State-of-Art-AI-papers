@@ -1,0 +1,37 @@
+
+Question: A robe takes 2 bolts of blue fiber and half that much white fiber. If each bolt of blue
+fiber costs $3 and white fiber costs $2 per bolt, and there is a 10% discount on the total, what is
+the final cost in dollars?
+Expected: 7.2
+
+--- Chain of Thought (model does the arithmetic) ---
+  First, calculate the amount of fiber needed for the robe:
+  - Blue fiber: 2 bolts
+  - White fiber: 1 bolt (half of 2 bolts)
+  Next, calculate the cost of each type of fiber:
+  - Cost of blue fiber: 2 bolts * $3/bolt = $6
+  - Cost of white fiber: 1 bolt * $2/bolt = $2
+  Now, add the costs together:
+  Total cost before discount = $6 + $2 = $8
+  Next, apply the 10% discount:
+  Discount amount = 10% of $8 = 0.10 * $8 = $0.80
+  Finally, subtract the discount from the total cost:
+  Final cost = $8 - $0.80 = $7.20
+  The answer is 7.20.
+parsed answer -> 7.20   CORRECT
+
+--- Program of Thoughts: generated program ---
+blue_fiber_bolts = 2
+white_fiber_bolts = blue_fiber_bolts / 2
+blue_fiber_cost_per_bolt = 3
+white_fiber_cost_per_bolt = 2
+
+total_blue_cost = blue_fiber_bolts * blue_fiber_cost_per_bolt
+total_white_cost = white_fiber_bolts * white_fiber_cost_per_bolt
+total_cost = total_blue_cost + total_white_cost
+
+discount = 0.10
+final_cost = total_cost * (1 - discount)
+answer = final_cost
+--- executed in a Python subprocess ---
+answer -> 7.2   status=ok   CORRECT

@@ -1,0 +1,22 @@
+{
+  "project": "Speculative_Decoding",
+  "source_commit": "60065ac290348ced8ecfc5c372b0779d7322cd9a",
+  "commands": [
+    [
+      "benchmark.py",
+      "--max-new-tokens",
+      "64",
+      "--K",
+      "4",
+      "--temperature",
+      "0"
+    ]
+  ],
+  "backend": "Hugging Face / distilgpt2 -> gpt2 (CPU)",
+  "capture": "Windows Graphics Capture / terminal window only",
+  "playback": "real time, no reconstructed frames",
+  "fps": 5,
+  "frames": 94,
+  "exit_code": 0,
+  "recorded_at": "2026-11-14T19:28:12.247274+00:00"
+}

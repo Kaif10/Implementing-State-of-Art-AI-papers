@@ -1,12 +1,12 @@
 from __future__ import annotations
 
 import glob
+import json
 import os
-import pickle
 import re
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import List, Optional, Tuple
+from typing import List, Optional
 
 import faiss
 import numpy as np
@@ -30,10 +30,27 @@ class Meta:
     chunks: List[Chunk]
 
 
+def save_meta(meta: Meta, path: Path) -> None:
+    """Write index metadata as JSON (plain data, safe to load from an untrusted index)."""
+    path.write_text(json.dumps(asdict(meta), ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def load_meta(path: Path) -> Meta:
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    return Meta(
+        embed_model=raw["embed_model"],
+        embed_dimensions=raw["embed_dimensions"],
+        chunks=[Chunk(**c) for c in raw["chunks"]],
+    )
+
+
 
 # Docs + chunking
 
 def chunk_text(text: str, size_chars: int = 3000, overlap_chars: int = 300) -> List[str]:
+    # overlap >= size would never advance the window
+    if size_chars < 1 or not 0 <= overlap_chars < size_chars:
+        raise ValueError("chunk size must be positive and overlap must satisfy 0 <= overlap < size")
     text = re.sub(r"\s+", " ", text).strip()
     if not text:
         return []
@@ -44,7 +61,7 @@ def chunk_text(text: str, size_chars: int = 3000, overlap_chars: int = 300) -> L
         out.append(text[i:j].strip())
         if j == len(text):
             break
-        i = max(0, j - overlap_chars)
+        i = j - overlap_chars
     return [c for c in out if c]
 
 
@@ -162,8 +179,7 @@ class FaissKB:
         out.mkdir(parents=True, exist_ok=True)
 
         faiss.write_index(index, str(out / "vectors.faiss"))
-        with open(out / "meta.pkl", "wb") as f:
-            pickle.dump(meta, f)
+        save_meta(meta, out / "meta.json")
 
         print(f"Saved index -> {out_dir}")
         print(f"chunks={len(chunks)} dim={index.d}")
@@ -171,9 +187,10 @@ class FaissKB:
     @staticmethod
     def load(client: OpenAI, index_dir: str) -> "FaissKB":
         p = Path(index_dir)
+        if not (p / "meta.json").is_file():
+            raise SystemExit(f"No index found in {index_dir}; build one with: python main.py ingest --docs kb --out {index_dir}")
         index = faiss.read_index(str(p / "vectors.faiss"))
-        with open(p / "meta.pkl", "rb") as f:
-            meta: Meta = pickle.load(f)
+        meta = load_meta(p / "meta.json")
         embedder = Embedder(client, meta.embed_model, meta.embed_dimensions)
         return FaissKB(index=index, meta=meta, embedder=embedder)
 

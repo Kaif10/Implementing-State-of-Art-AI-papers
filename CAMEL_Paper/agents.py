@@ -47,7 +47,10 @@ class OpenAIChatClient:
 @dataclass
 class ChatAgent:
     """
-    Core CAMEL agent:
+    Core CAMEL agent: a system prompt plus its own view of the conversation.
+
+    Each agent keeps a private history in which its own replies are "assistant"
+    messages and the counterpart's replies are "user" messages.
     """
     model: ChatModel
     system_prompt: str

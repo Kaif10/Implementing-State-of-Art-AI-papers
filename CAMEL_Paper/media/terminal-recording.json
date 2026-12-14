@@ -1,6 +1,6 @@
 {
   "project": "CAMEL_Paper",
-  "source_commit": "1425b5d0ad4d33897afc81374a2e48eadf770d19",
+  "source_commit": "60065ac290348ced8ecfc5c372b0779d7322cd9a",
   "commands": [
     [
       "run.py",
@@ -16,7 +16,7 @@
   "capture": "Windows Graphics Capture / terminal window only",
   "playback": "real time, no reconstructed frames",
   "fps": 5,
-  "frames": 108,
+  "frames": 96,
   "exit_code": 0,
-  "recorded_at": "2026-11-09T16:37:01.270473+00:00"
+  "recorded_at": "2026-11-14T19:23:29.264210+00:00"
 }

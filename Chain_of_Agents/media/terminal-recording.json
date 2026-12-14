@@ -1,6 +1,6 @@
 {
   "project": "Chain_of_Agents",
-  "source_commit": "929fab42db8dd08bea70cc1501e10939b70bae07",
+  "source_commit": "60065ac290348ced8ecfc5c372b0779d7322cd9a",
   "commands": [
     [
       "run.py",
@@ -9,7 +9,7 @@
       "--task_requirements_file",
       "req_qa.txt",
       "--query",
-      "What is Jonas Pike's security clearance tier?",
+      "What clearance tier does the agent codenamed Cinder hold?",
       "--k",
       "1350",
       "--debug"
@@ -19,7 +19,7 @@
   "capture": "Windows Graphics Capture / terminal window only",
   "playback": "real time, no reconstructed frames",
   "fps": 5,
-  "frames": 111,
+  "frames": 84,
   "exit_code": 0,
-  "recorded_at": "2026-11-09T16:44:55.243094+00:00"
+  "recorded_at": "2026-11-14T19:23:47.090506+00:00"
 }

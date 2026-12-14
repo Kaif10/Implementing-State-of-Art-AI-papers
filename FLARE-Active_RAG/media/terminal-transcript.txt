@@ -1,1 +1,18 @@
-Quantum computing is a rapidly advancing field that leverages quantum mechanical phenomena to perform computations. Unlike classical computing, which relies on bits that can represent either a 0 or a 1, quantum computing utilizes quantum bits or qubits, which can exist in multiple states simultaneously due to superposition, allowing for exponentially greater computational power for certain types of problems.
+[step 1] draft:    The Renaissance period occurred roughly from the 14th to the 17th century.
+         decision: min token prob 0.98 >= theta 0.80 -> SKIP retrieval, keep draft
+[step 2] draft:    Key figures of the Renaissance include artists and thinkers such as Leonardo da
+                   Vinci, Michelangelo, Raphael, and writers like Dante Alighieri and William
+                   Shakespeare.
+         decision: min token prob 0.59 < theta 0.80 -> RETRIEVE
+         query:    Key figures of the Renaissance include artists and thinkers such as Leonardo da
+                   Vinci, Michelangelo, Raphael, and writers like Dante Alighieri and William
+                   Shakespeare.
+         sources:  history_renaissance.txt, technology_blockchain.txt,
+                   science_artificial_intelligence.txt
+         rewrite:  Key figures of the Renaissance included renowned artists such as Leonardo da
+                   Vinci, Michelangelo, Raphael, and Donatello, as well as influential thinkers like
+                   Machiavelli and Galileo.
+
+Answer: The Renaissance period occurred roughly from the 14th to the 17th century. Key figures of
+the Renaissance included renowned artists such as Leonardo da Vinci, Michelangelo, Raphael, and
+Donatello, as well as influential thinkers like Machiavelli and Galileo.

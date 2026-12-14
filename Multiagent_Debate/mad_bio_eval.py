@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from typing import List, Optional, Dict
+from typing import List, Optional
 
 from openai import OpenAI
 
@@ -28,8 +28,9 @@ def load_facts(path: str) -> List[str]:
 
 
 def _norm_label(x: str) -> str:
-    t = (x or "").strip().lower()
-    t = re.split(r"\s+", t)[0] if t else ""
+    # First word, ignoring punctuation and markdown around it ("Yes.", "**Yes**").
+    m = re.search(r"[a-z]+", (x or "").lower())
+    t = m.group(0) if m else ""
     if t in {"yes", "no", "uncertain"}:
         return t
     # tiny robustness
@@ -48,7 +49,7 @@ class BioEvalResult:
     uncertain: int
     decided: int              # yes + no
     decided_rate: float       # decided / total_facts
-    yes_rate_over_decided: float  # yes / decided (if decided>0)
+    yes_rate_over_decided: Optional[float]  # yes / decided; None when the critic decided nothing
     labels: List[str]
 
 
@@ -81,7 +82,7 @@ def eval_biography(
                 {"role": "user", "content": msg},
             ],
             temperature=temperature,
-            max_tokens=max_tokens,
+            max_completion_tokens=max_tokens,
         )
 
         lab = _norm_label(resp.choices[0].message.content or "")
@@ -97,7 +98,7 @@ def eval_biography(
     total = len(labels)
     decided = yes + no
     decided_rate = (decided / total) if total else 0.0
-    yes_rate_over_decided = (yes / decided) if decided else 0.0
+    yes_rate_over_decided = (yes / decided) if decided else None
 
     return BioEvalResult(
         total_facts=total,

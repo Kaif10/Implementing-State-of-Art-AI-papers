@@ -1,46 +1,78 @@
 # Implementing SOTA AI Papers
 
-Readable Python implementations of research ideas in LLM inference, reasoning,
-retrieval, and agent coordination. Each project makes its core algorithm explicit
-and includes paper-specific notes and runnable examples.
+[![Offline regression tests](https://github.com/Kaif10/Implementing-State-of-Art-AI-papers/actions/workflows/tests.yml/badge.svg)](https://github.com/Kaif10/Implementing-State-of-Art-AI-papers/actions/workflows/tests.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
+Readable Python implementations of 13 research papers in LLM inference, reasoning,
+retrieval, and agent coordination. Each project makes its core algorithm explicit,
+states where it departs from the paper, ships offline tests, and includes a screen
+recording of the real command running.
+
+![Self-RAG trace: retrieval decision, per-passage critique, selected segment](Self-RAG/media/terminal-demo.gif)
 
 ## Start here
 
-- **[Speculative decoding](Speculative_Decoding)**: draft/verify sampling, KV-cache
-  management, correctness checks, and a latency experiment.
-- **[Program of Thoughts](Program_of_Thoughts)**: generate Python solutions, execute
-  them, and evaluate answers on GSM8K with per-example output records.
-- **[SkillOpt](SkillOpt_Paper)**: optimize a skill document with a frozen model,
-  bounded edits, and validation-based selection.
-
-The collection includes both algorithm demonstrations and evaluation scripts.
-Project READMEs describe the implemented scope, model choices, and commands.
+- **[Speculative decoding](Speculative_Decoding)**: draft/verify sampling with
+  KV-cache management, a statistical test that the output distribution matches
+  the target model, and a measured cost model.
+- **[SkillOpt](SkillOpt_Paper)**: optimize a skill document for a frozen model
+  with bounded edits and validation-gated acceptance. Held-out accuracy goes
+  from 0% to 95% on the bundled task.
+- **[Least-to-Most prompting](Least_to_Most_Prompting)**: problem decomposition
+  with a length-generalisation sweep against chain of thought.
+- **[Self-RAG](Self-RAG)** and **[IRCoT](IRCOT-multihop)**: retrieval loops with a
+  `--trace` flag that prints every retrieval decision, critique, and reasoning step.
 
 ## Implemented papers
 
-| Folder | Paper |
-|--------|-------|
-| [CAMEL_Paper](CAMEL_Paper) | [CAMEL: Communicative Agents for "Mind" Exploration of LLM Society](https://arxiv.org/abs/2303.17760) |
-| [Chain_of_Agents](Chain_of_Agents) | [Chain of Agents: LLMs Collaborating on Long-Context Tasks](https://arxiv.org/abs/2406.02818) |
-| [FLARE-Active_RAG](FLARE-Active_RAG) | [Active Retrieval Augmented Generation (FLARE)](https://arxiv.org/abs/2305.06983) |
-| [IRCOT-multihop](IRCOT-multihop) | [Interleaving Retrieval with Chain-of-Thought for Multi-Step QA (IRCoT)](https://arxiv.org/abs/2212.10509) |
-| [Multiagent_Debate](Multiagent_Debate) | [Improving Factuality and Reasoning through Multiagent Debate](https://arxiv.org/abs/2305.14325) |
-| [Program_of_Thoughts](Program_of_Thoughts) | [Program of Thoughts Prompting](https://arxiv.org/abs/2211.12588) |
-| [Reflexion_Paper](Reflexion_Paper) | [Reflexion: Language Agents with Verbal Reinforcement Learning](https://arxiv.org/abs/2303.11366) |
-| [S1_Test_Time_Scaling](S1_Test_Time_Scaling) | [s1: Simple Test-Time Scaling (budget forcing)](https://arxiv.org/abs/2501.19393) |
-| [Self-RAG](Self-RAG) | [Self-RAG: Learning to Retrieve, Generate, and Critique](https://arxiv.org/abs/2310.11511) |
-| [Self_Consistency_Decoding](Self_Consistency_Decoding) | [Self-Consistency Improves Chain of Thought Reasoning](https://arxiv.org/abs/2203.11171) |
-| [SkillOpt_Paper](SkillOpt_Paper) | [SkillOpt: Executive Strategy for Self-Evolving Agent Skills](https://arxiv.org/abs/2605.23904) |
-| [Speculative_Decoding](Speculative_Decoding) | [Fast Inference from Transformers via Speculative Decoding](https://arxiv.org/abs/2211.17192) |
+| Folder | Paper | What the demo shows |
+|--------|-------|---------------------|
+| [CAMEL_Paper](CAMEL_Paper) | [CAMEL: Communicative Agents for "Mind" Exploration of LLM Society](https://arxiv.org/abs/2303.17760) | Role-playing user and assistant agents, with the termination rule that fired |
+| [Chain_of_Agents](Chain_of_Agents) | [Chain of Agents: LLMs Collaborating on Long-Context Tasks](https://arxiv.org/abs/2406.02818) | Worker agents passing evidence across chunks to a manager |
+| [FLARE-Active_RAG](FLARE-Active_RAG) | [Active Retrieval Augmented Generation (FLARE)](https://arxiv.org/abs/2305.06983) | Retrieval triggered only when token confidence drops below a threshold |
+| [IRCOT-multihop](IRCOT-multihop) | [Interleaving Retrieval with Chain-of-Thought for Multi-Step QA (IRCoT)](https://arxiv.org/abs/2212.10509) | A second-hop document retrieved from the first reasoning step |
+| [Least_to_Most_Prompting](Least_to_Most_Prompting) | [Least-to-Most Prompting Enables Complex Reasoning in LLMs](https://arxiv.org/abs/2205.10625) | Sequential subproblem solving next to a chain-of-thought baseline |
+| [Multiagent_Debate](Multiagent_Debate) | [Improving Factuality and Reasoning through Multiagent Debate](https://arxiv.org/abs/2305.14325) | Three agents disagreeing in round 1 and converging in round 2 |
+| [Program_of_Thoughts](Program_of_Thoughts) | [Program of Thoughts Prompting](https://arxiv.org/abs/2211.12588) | Generated program, isolated execution, graded answer |
+| [Reflexion_Paper](Reflexion_Paper) | [Reflexion: Language Agents with Verbal Reinforcement Learning](https://arxiv.org/abs/2303.11366) | A failed trial, the reflection it produced, and the retry |
+| [S1_Test_Time_Scaling](S1_Test_Time_Scaling) | [s1: Simple Test-Time Scaling (budget forcing)](https://arxiv.org/abs/2501.19393) | "Wait" injection lengthening the thinking phase |
+| [Self-RAG](Self-RAG) | [Self-RAG: Learning to Retrieve, Generate, and Critique](https://arxiv.org/abs/2310.11511) | Per-passage relevance, support, and usefulness scores |
+| [Self_Consistency_Decoding](Self_Consistency_Decoding) | [Self-Consistency Improves Chain of Thought Reasoning](https://arxiv.org/abs/2203.11171) | Ten sampled reasoning paths outvoting a wrong greedy answer |
+| [SkillOpt_Paper](SkillOpt_Paper) | [SkillOpt: Executive Strategy for Self-Evolving Agent Skills](https://arxiv.org/abs/2605.23904) | Proposed skill edits accepted or rejected on validation accuracy |
+| [Speculative_Decoding](Speculative_Decoding) | [Fast Inference from Transformers via Speculative Decoding](https://arxiv.org/abs/2211.17192) | Identical greedy output with fewer target forward passes |
+
+## Measured results
+
+Small-scale runs, reported as measured, including where a method does not beat its
+baseline. Each project README gives the command, model, seed, and the per-example
+output file behind every number.
+
+| Project | Setup | Baseline | Method |
+|---------|-------|----------|--------|
+| [Least-to-Most](Least_to_Most_Prompting) | Last-letter concatenation, 12 words, n=50, gpt-4o-mini | CoT 32% | Least-to-most 66% |
+| [Least-to-Most](Least_to_Most_Prompting) | Last-letter concatenation, 8 words, n=50 | CoT 70% | Least-to-most 76% |
+| [Self-Consistency](Self_Consistency_Decoding) | GSM8K, n=100, 10 samples, gpt-4o-mini | Greedy CoT 91% | Self-consistency 94% |
+| [SkillOpt](SkillOpt_Paper) | Bundled formatting task, 40 held-out questions, gpt-4o-mini | No skill 0% | Trained skill 95% |
+| [Program of Thoughts](Program_of_Thoughts) | GSM-Hard (large numbers), n=200, gpt-4o-mini | CoT 55.0% | PoT 84.5% |
+| [Program of Thoughts](Program_of_Thoughts) | GSM8K, n=200, gpt-4o-mini | CoT 94.0% | PoT 92.0% |
+| [Speculative decoding](Speculative_Decoding) | distilgpt2 -> gpt2, laptop CPU, K=1 | 1.00x | 0.68x (see below) |
+
+Program of Thoughts shows where the method pays off: on plain GSM8K a strong model
+rarely slips on the arithmetic, so the two are level, but when the same questions
+get large numbers chain of thought drops 39 points and PoT drops 7.5.
+Speculative decoding is slower than plain decoding
+on a CPU with a draft only 1.7x cheaper than the target; the project README shows the
+measured cost ratio, the predicted speedup from the paper's formula, and why a
+speedup needs a much cheaper draft and spare parallel compute. Its output is still
+token-for-token identical to the target model, which is the property the tests check.
 
 ## Setup and tests
 
-Use **Python 3.12**. Install a project's `requirements.txt` in a virtual environment
-(or follow its README for notebook-specific setup). API-backed examples read
-`OPENAI_API_KEY` from the environment; local model examples document their model
-and hardware requirements.
+Use **Python 3.12**. Install a project's `requirements.txt` in a virtual environment.
+API-backed examples read `OPENAI_API_KEY` from the environment; local-model examples
+document their model and hardware requirements.
 
-Run the lightweight regression suite from the repository root:
+Run the offline regression suite from the repository root:
 
 ```bash
 python -m pip install -r requirements-test.txt
@@ -54,22 +86,26 @@ python -m pip install -r requirements-test-models.txt
 python scripts/run_tests.py --include-models
 ```
 
-These tests exercise scoring, data separation, prompt budgets, agent state,
-retrieval decisions, and decoding mechanics using fixtures and small synthetic
-models. They require no API keys or pretrained model downloads. GitHub Actions
-runs the complete offline suite. Live-model experiments are separate commands
-in the project READMEs.
+The tests cover scoring and answer parsing, data separation between few-shot
+demonstrations and evaluation sets, prompt budgets, agent state and termination,
+retrieval decisions, and decoding mechanics, using fake clients and small synthetic
+models. They need no API keys or model downloads. GitHub Actions runs the full
+offline suite on every push.
 
-## Reproducing an experiment
+## Demos
 
-Record the command, commit, dataset split, model revision, sampling settings,
-software versions, hardware, and seed alongside the output. Preserve per-example
-predictions and raw timings so comparisons can be inspected. Use the same examples
-and account for all model calls when comparing methods.
+Every project README opens with a recording of its demo command. The recordings are
+real-time screen captures made by `scripts/record_terminal_demos.py`; the command,
+source commit, backend, and terminal transcript for each one are saved in the
+project's `media/` folder.
 
 ## Project layout
 
-Each folder is self-contained, with its own paper link, implementation notes,
-and entry point. The implementations prioritize readable core mechanisms;
+Each folder is self-contained: paper link, the algorithm as implemented, an
+"Exceptions" or "Differences from the paper" section, an entry point, and tests.
 API-based adaptations and inference-only implementations are identified in their
 project documentation.
+
+## License
+
+[MIT](LICENSE)

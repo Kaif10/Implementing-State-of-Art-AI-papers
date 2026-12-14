@@ -101,8 +101,8 @@ def test_training_end_to_end_with_local_model():
 
     result = optimizer.train(train, val, verbose=False)
 
-    no_skill = optimizer._score(SkillDocument(), test)
-    with_skill = optimizer._score(result.best_skill, test)
+    no_skill = optimizer.score(SkillDocument(), test)
+    with_skill = optimizer.score(result.best_skill, test)
     assert 0 <= no_skill <= 1 and 0 <= with_skill <= 1
 
     # Every accepted edit must have strictly improved validation (the gate).
@@ -147,6 +147,108 @@ def test_split_questions_are_unique_and_reproducible():
 def test_malformed_edit_fields_are_ignored():
     skill = SkillDocument(["one"])
     assert skill.apply([None, 42, {"action": 5}, {"action": "add", "text": ["bad"]}], 4) == skill
+
+
+class _ScriptedProposals:
+    """Agent that is always wrong unless the skill says "good"; scripted optimizer."""
+
+    def __init__(self, proposals):
+        self.proposals = iter(proposals)
+        self.prompts = []
+
+    def answer(self, skill_text, question):
+        return "yes" if "good" in skill_text else "wrong"
+
+    def propose_edits(self, prompt, schema):
+        self.prompts.append(prompt)
+        return next(self.proposals)
+
+
+def test_invalid_edits_do_not_consume_the_budget_and_are_not_reported():
+    skill = SkillDocument(["a"])
+    ops = [
+        {"action": "replace", "index": 7, "text": "out of range"},
+        {"action": "nonsense", "index": 0, "text": "x"},
+        {"action": "add", "index": 0, "text": "good"},
+        {"action": "add", "index": 0, "text": "second"},
+    ]
+    # Budget of 1: the first VALID edit is applied, not the first listed one.
+    assert skill.apply(ops, max_edits=1).lines == ["a", "good"]
+    assert skill.select_edits(ops, 1) == [{"action": "add", "index": 0, "text": "good"}]
+
+    backend = _ScriptedProposals([{"operations": ops}, {"operations": ops}])
+    optimizer = SkillOpt(backend, NumberFormattingTask(),
+                         SkillOptConfig(epochs=2, batch_size=1, learning_rate=1))
+    # Validation can never pass, so the single applied edit is rejected.
+    result = optimizer.train([Example("q", "yes")], [Example("v", "never")], verbose=False)
+    assert [(r.accepted, r.num_edits, r.edits) for r in result.history] == [
+        (False, 1, 'add: "good"'), (False, 1, 'add: "good"')]
+    rejected_section = backend.prompts[-1].split("ALREADY TRIED")[1].split("NOTES FROM")[0]
+    assert 'add: "good"' in rejected_section
+    assert "out of range" not in rejected_section and "second" not in rejected_section
+
+
+def test_noop_and_clean_steps_are_logged_when_verbose(capsys):
+    unusable = {"operations": [{"action": "replace", "index": 0, "text": "nothing to replace"}]}
+    backend = _ScriptedProposals([unusable, {"operations": [{"action": "add", "text": "good"}]}])
+    optimizer = SkillOpt(backend, NumberFormattingTask(), SkillOptConfig(epochs=3, batch_size=1))
+    result = optimizer.train([Example("q", "yes")], [Example("v", "yes")])
+    out = capsys.readouterr().out
+    assert "epoch 0 step 0: train=0.00 no usable edit proposed -> skip" in out
+    assert "epoch 1 step 0" in out and "ACCEPT" in out and 'edits: add: "good"' in out
+    assert "epoch 2 step 0: train=1.00 no failures -> skip" in out
+    assert [r.num_edits for r in result.history] == [0, 1, 0]
+    assert result.best_skill.lines == ["good"] and result.best_val_score == 1.0
+
+
+def test_reflection_prompt_explains_that_an_empty_skill_only_accepts_add():
+    optimizer = SkillOpt(None, NumberFormattingTask())
+    empty = optimizer._reflection_prompt(SkillDocument(), [], [], [], [])
+    assert 'only "add" is valid' in empty and '{"action": "add", "index": 0' in empty
+    filled = optimizer._reflection_prompt(SkillDocument(["rule"]), [], [], [], [])
+    assert 'only "add" is valid' not in filled and "[0] rule" in filled
+
+
+def test_multiline_edit_text_survives_save_and_load(tmp_path):
+    skill = SkillDocument().apply(
+        [{"action": "add", "text": "Format as:\n- USD first\n  then two decimals"}], 4)
+    assert skill.lines == ["Format as: - USD first then two decimals"]
+    path = tmp_path / "skill.md"
+    skill.save(str(path))
+    assert SkillDocument.load(str(path)) == skill
+    SkillDocument().save(str(path))
+    assert SkillDocument.load(str(path)) == SkillDocument()
+
+
+def test_fresh_evaluation_split_is_disjoint_from_the_training_run():
+    task = NumberFormattingTask()
+    training = generate_disjoint_splits(task, (40, 20, 40), seed=0)
+    with_eval = generate_disjoint_splits(task, (40, 20, 40, 100), seed=0)
+    # Asking for one more split must not change the training run's splits.
+    assert with_eval[:3] == training
+    seen = {ex.question for split in training for ex in split}
+    assert len(with_eval[3]) == 100
+    assert not seen & {ex.question for ex in with_eval[3]}
+
+
+def test_openai_backend_pins_temperature_and_seed():
+    from types import SimpleNamespace
+    from skillopt.backends import OpenAIBackend
+
+    calls = []
+
+    def create(**kwargs):
+        calls.append(kwargs)
+        message = SimpleNamespace(content='{"operations": []}')
+        return SimpleNamespace(choices=[SimpleNamespace(message=message)])
+
+    backend = object.__new__(OpenAIBackend)   # skip __init__: no SDK client, no API key
+    backend.client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
+    backend.model = backend.optimizer_model = "scripted"
+    backend.seed = 7
+    backend.answer("skill", "question")
+    backend.propose_edits("prompt", {})
+    assert [(c["temperature"], c["seed"]) for c in calls] == [(0, 7), (0, 7)]
 
 
 if __name__ == "__main__":

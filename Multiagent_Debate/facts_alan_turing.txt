@@ -1,0 +1,7 @@
+- Alan Turing was born on 23 June 1912 in London, England.
+- In 1936 he introduced the Turing machine in the paper "On Computable Numbers, with an Application to the Entscheidungsproblem".
+- He received his PhD from Princeton University in 1938 under Alonzo Church.
+- During the Second World War he worked at Bletchley Park on breaking the German Enigma cipher.
+- After the war he designed the Automatic Computing Engine (ACE) at the National Physical Laboratory.
+- In 1950 he proposed the imitation game, now known as the Turing test, in "Computing Machinery and Intelligence".
+- He died on 7 June 1954 in Wilmslow, Cheshire.

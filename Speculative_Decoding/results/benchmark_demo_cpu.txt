@@ -1,0 +1,42 @@
+device: cpu  dtype: float32
+loading target: gpt2
+loading draft:  distilgpt2
+
+mode: KV-cached
+warming up...
+running baseline (autoregressive, target only)...
+running speculative decoding...
+
+================================================================
+prompt: 'The future of artificial intelligence is'
+================================================================
+
+--- baseline output ---
+The future of artificial intelligence is uncertain.
+
+"We're not sure what the future will look like," said Dr. Michael S. Schoenfeld, a professor of computer science at the University of California, Berkeley. "But we're not sure what the future will look like for artificial intelligence."
+
+The future of artificial intelligence is uncertain
+
+--- speculative output ---
+The future of artificial intelligence is uncertain.
+
+"We're not sure what the future will look like," said Dr. Michael S. Schoenfeld, a professor of computer science at the University of California, Berkeley. "But we're not sure what the future will look like for artificial intelligence."
+
+The future of artificial intelligence is uncertain
+
+================================================================
+method                        time (s)       tok/s
+----------------------------------------------------------------
+autoregressive                    4.11       15.57
+speculative                       4.57       14.00
+----------------------------------------------------------------
+speedup:                  0.90x
+draft acceptance rate:    78.6%  (44/56 drafted tokens accepted)
+target forward passes:  20  (vs 64 for autoregressive; 44 saved)
+K (draft length):       4
+outputs identical:      True
+================================================================
+
+Greedy decoding: speculative output must equal the target's own greedy
+output token for token. The line above is the measured torch.equal result.

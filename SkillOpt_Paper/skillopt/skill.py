@@ -34,47 +34,62 @@ class SkillDocument:
             return "(the skill is currently empty)"
         return "\n".join(f"[{i}] {line}" for i, line in enumerate(self.lines))
 
-    def apply(self, operations: list[dict], max_edits: int) -> "SkillDocument":
-        """Return a new document with up to `max_edits` operations applied.
+    def select_edits(self, operations: list[dict], max_edits: int) -> list[dict]:
+        """Return the first `max_edits` VALID operations, normalised.
 
         Each operation is a dict: {"action": "add"|"delete"|"replace",
         "index": int, "text": str}. Invalid operations are skipped rather than
         raising -- the optimizer's output is untrusted, so we stay robust.
-
-        Deletes and replaces are resolved against the *original* indices and
-        applied together, so several edits in one step don't shift each other's
-        targets.
+        Validation happens before truncation, so a malformed operation never
+        uses up the edit budget. Text is collapsed onto a single line, which
+        keeps one edit == one line and makes save/load lossless.
         """
         if max_edits < 0:
             raise ValueError("max_edits must be nonnegative")
-        ops = operations[:max_edits] if isinstance(operations, list) else []
         n = len(self.lines)
-
-        replace: dict[int, str] = {}
-        delete: set[int] = set()
-        additions: list[str] = []
-
-        for op in ops:
+        edits: list[dict] = []
+        for op in operations if isinstance(operations, list) else []:
             if not isinstance(op, dict):
                 continue
             if not isinstance(op.get("action"), str) or not isinstance(op.get("text", ""), str):
                 continue
-            action = (op.get("action") or "").strip().lower()
-            text = (op.get("text") or "").strip()
+            action = op["action"].strip().lower()
+            text = " ".join((op.get("text") or "").split())
             try:
                 index = int(op.get("index", -1))
             except (TypeError, ValueError):
                 index = -1
 
             if action == "add":
-                if text:
-                    additions.append(text)
+                valid = bool(text)
             elif action == "delete":
-                if 0 <= index < n:
-                    delete.add(index)
+                valid = 0 <= index < n
             elif action == "replace":
-                if 0 <= index < n and text:
-                    replace[index] = text
+                valid = 0 <= index < n and bool(text)
+            else:
+                valid = False
+            if valid:
+                edits.append({"action": action, "index": index, "text": text})
+        return edits[:max_edits]
+
+    def apply(self, operations: list[dict], max_edits: int) -> "SkillDocument":
+        """Return a new document with up to `max_edits` valid operations applied.
+
+        Deletes and replaces are resolved against the *original* indices and
+        applied together, so several edits in one step don't shift each other's
+        targets.
+        """
+        replace: dict[int, str] = {}
+        delete: set[int] = set()
+        additions: list[str] = []
+
+        for op in self.select_edits(operations, max_edits):
+            if op["action"] == "add":
+                additions.append(op["text"])
+            elif op["action"] == "delete":
+                delete.add(op["index"])
+            else:
+                replace[op["index"]] = op["text"]
 
         new_lines: list[str] = []
         for i, line in enumerate(self.lines):

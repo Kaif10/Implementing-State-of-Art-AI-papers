@@ -1,0 +1,82 @@
+{
+  "task": "number-formatting",
+  "backend": "openai",
+  "model": "gpt-4o-mini",
+  "config": {
+    "train_size": 24,
+    "val_size": 20,
+    "test_size": 40,
+    "epochs": 2,
+    "batch_size": 8,
+    "learning_rate": 4,
+    "reflect_examples": 6,
+    "rejected_buffer_size": 10,
+    "seed": 0
+  },
+  "history": [
+    {
+      "epoch": 0,
+      "step": 0,
+      "train_score": 0.0,
+      "candidate_val_score": 0.0,
+      "accepted": false,
+      "num_edits": 3,
+      "edits": "add: \"Always state the answer in USD format.\"; add: \"For negative results, enclose the absolute value in parentheses.\"; add: \"Ensure to include two decimal places in the answer.\""
+    },
+    {
+      "epoch": 0,
+      "step": 1,
+      "train_score": 0.0,
+      "candidate_val_score": 0.75,
+      "accepted": true,
+      "num_edits": 3,
+      "edits": "add: \"Always format the answer as 'USD <amount>.00'.\"; add: \"For negative results, use parentheses around the absolute value.\"; add: \"Ensure all numerical answers are rounded to two decimal places.\""
+    },
+    {
+      "epoch": 0,
+      "step": 2,
+      "train_score": 0.5,
+      "candidate_val_score": 0.95,
+      "accepted": true,
+      "num_edits": 3,
+      "edits": "add: \"Always round the final result to the nearest cent before formatting.\"; add: \"When calculating percentages, ensure to multiply the base value by the percentage and round the result.\"; replace: \"For negative results, format as '(USD <amount>.00)'.\""
+    },
+    {
+      "epoch": 1,
+      "step": 0,
+      "train_score": 0.875,
+      "candidate_val_score": 0.95,
+      "accepted": false,
+      "num_edits": 1,
+      "edits": "add: \"When calculating percentages, always round the final result to the nearest cent before formatting.\""
+    },
+    {
+      "epoch": 1,
+      "step": 1,
+      "train_score": 0.875,
+      "candidate_val_score": 0.95,
+      "accepted": false,
+      "num_edits": 1,
+      "edits": "add: \"When calculating percentages, always round the intermediate result to two decimal places before applying any further calculations.\""
+    },
+    {
+      "epoch": 1,
+      "step": 2,
+      "train_score": 1.0,
+      "candidate_val_score": 0.95,
+      "accepted": false,
+      "num_edits": 0,
+      "edits": ""
+    }
+  ],
+  "best_val_accuracy": 0.95,
+  "test_accuracy_no_skill": 0.0,
+  "test_accuracy_trained_skill": 0.95,
+  "skill_lines": [
+    "Always format the answer as 'USD <amount>.00'.",
+    "For negative results, format as '(USD <amount>.00)'.",
+    "Ensure all numerical answers are rounded to two decimal places.",
+    "Always round the final result to the nearest cent before formatting.",
+    "When calculating percentages, ensure to multiply the base value by the percentage and round the result."
+  ]
+}

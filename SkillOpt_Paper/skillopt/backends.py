@@ -127,6 +127,11 @@ class HuggingFaceBackend(Backend):
                 **inputs,
                 max_new_tokens=max_new_tokens,
                 do_sample=False,
+                # Greedy decoding: clear the checkpoint's sampling defaults so
+                # transformers does not warn about unused generation flags.
+                temperature=None,
+                top_p=None,
+                top_k=None,
                 pad_token_id=self.tokenizer.eos_token_id,
             )
         prompt_len = inputs["input_ids"].shape[1]
@@ -148,21 +153,27 @@ class OpenAIBackend(Backend):
     """Talks to a frozen OpenAI model via the API (needs OPENAI_API_KEY).
 
     The same model serves as both the agent and the optimizer by default; pass
-    `optimizer_model` to use a different model for the optimizer.
+    `optimizer_model` to use a different model for the optimizer. Requests use
+    temperature 0 and a fixed seed; the API treats that as best-effort
+    determinism, so repeated runs can still differ.
     """
 
-    def __init__(self, model: str = "gpt-4.1-mini", optimizer_model: str | None = None):
+    def __init__(self, model: str = "gpt-4.1-mini", optimizer_model: str | None = None,
+                 seed: int = 0):
         import openai  # imported lazily so the local backend works without the SDK
 
         self.client = openai.OpenAI()
         self.model = model
         self.optimizer_model = optimizer_model or model
+        self.seed = seed
 
     def answer(self, skill_text: str, question: str) -> str:
         system = _ANSWER_SYSTEM.format(skill=skill_text or "(no guidance yet)")
         response = self.client.chat.completions.create(
             model=self.model,
             max_completion_tokens=256,
+            temperature=0,
+            seed=self.seed,
             messages=[
                 {"role": "system", "content": system},
                 {"role": "user", "content": question},
@@ -174,6 +185,8 @@ class OpenAIBackend(Backend):
         response = self.client.chat.completions.create(
             model=self.optimizer_model,
             max_completion_tokens=4000,
+            temperature=0,
+            seed=self.seed,
             response_format={
                 "type": "json_schema",
                 "json_schema": {"name": "skill_edits", "schema": schema, "strict": True},

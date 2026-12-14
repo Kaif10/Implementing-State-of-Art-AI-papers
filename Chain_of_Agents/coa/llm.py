@@ -1,6 +1,10 @@
 import time
+import openai
 import tiktoken
 from openai import OpenAI
+
+# Only transient failures are worth retrying; auth and bad-request errors fail the same way every time.
+_RETRYABLE = (openai.APIConnectionError, openai.RateLimitError, openai.InternalServerError)
 
 
 def get_encoder(model_name: str):
@@ -25,7 +29,6 @@ def generate(
     retries: int = 0,
     retry_sleep_s: float = 1.0,
 ) -> str:
-    last_err = None
     for attempt in range(retries + 1):
         try:
             resp = client.responses.create(
@@ -35,8 +38,7 @@ def generate(
                 max_output_tokens=max_output_tokens,
             )
             return (resp.output_text or "").strip()
-        except Exception as e:
-            last_err = e
-            if attempt < retries:
-                time.sleep(retry_sleep_s)
-    raise last_err
+        except _RETRYABLE:
+            if attempt == retries:
+                raise
+            time.sleep(retry_sleep_s)

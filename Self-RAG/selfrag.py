@@ -4,9 +4,9 @@ import re
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import List, Optional, Tuple, Literal, TYPE_CHECKING
+from typing import Callable, List, Optional, Literal, TYPE_CHECKING
 
-from openai import OpenAI
+from openai import APIConnectionError, InternalServerError, OpenAI, RateLimitError
 from pydantic import BaseModel, Field
 
 if TYPE_CHECKING:
@@ -57,22 +57,19 @@ def _format_passage(c: Chunk) -> str:
 
 
 def _rel_score(isrel: str) -> float:
-    return 1.0 if (isrel or "").strip().lower() == "relevant" else 0.0
+    return 1.0 if isrel == "relevant" else 0.0
 
 
 def _sup_score(issup: str) -> float:
-    x = (issup or "").strip().lower()
-    if x == "fully_supported":
-        return 1.0
-    if x == "partially_supported":
-        return 0.5
-    return 0.0
+    return {"fully_supported": 1.0, "partially_supported": 0.5}.get(issup, 0.0)
 
 
 def _use_score(isuse: int) -> float:
-    u = int(isuse)
-    u = max(1, min(5, u))
-    return (u - 1) / 4.0  # 0..1
+    return (isuse - 1) / 4.0  # 1..5 -> 0..1
+
+
+# Transient API failures worth retrying; anything else (bad request, auth) is raised at once.
+RETRYABLE_ERRORS = (RateLimitError, APIConnectionError, InternalServerError)
 
 
 @dataclass
@@ -105,7 +102,7 @@ class SelfRAG:
     Self-RAG inference loop (paper-style) with SIMPLE discrete critique.
 
     - Retrieve decision: yes / no / continue
-    - If retrieve: top-K chunks
+    - If retrieve: top_k chunks, each of which gets one candidate
     - For each chunk: generate ONE next sentence + (ISREL, ISSUP, ISUSE, is_final)
     - Score using discrete mapping (no logprobs, no fake probabilities)
     - Select best (or use beam search)
@@ -117,8 +114,7 @@ class SelfRAG:
         kb: FaissKB,
         *,
         model: str,
-        top_k: int = 5,
-        per_step_passages: int = 3,
+        top_k: int = 3,
         max_steps: int = 10,
         temperature: float = 0.0,
         # scoring weights
@@ -132,15 +128,14 @@ class SelfRAG:
         max_retries: int = 3,
         retry_base_delay: float = 0.5,
     ):
-        if min(top_k, per_step_passages, max_steps) < 1:
-            raise ValueError("top_k, per_step_passages, and max_steps must be positive")
+        if min(top_k, max_steps) < 1:
+            raise ValueError("top_k and max_steps must be positive")
         if max_retries < 0 or retry_base_delay < 0:
             raise ValueError("Retry count and delay must be nonnegative")
         self.client = client
         self.kb = kb
         self.model = model
         self.top_k = top_k
-        self.per_step_passages = per_step_passages
         self.max_steps = max_steps
         self.temperature = temperature
 
@@ -159,7 +154,6 @@ class SelfRAG:
     # ---------------------------
 
     def _parse_with_retries(self, *, messages: List[dict], text_format):
-        last_err: Optional[Exception] = None
         for attempt in range(self.max_retries + 1):
             try:
                 parsed = self.client.responses.parse(
@@ -168,17 +162,14 @@ class SelfRAG:
                     input=messages,
                     text_format=text_format,
                 ).output_parsed
-                if parsed is None:
-                    raise ValueError("Model returned no parsed output (refusal or incomplete response)")
-                return parsed
-            except Exception as e:
-                last_err = e
-                msg = str(e).lower()
-                retryable = any(k in msg for k in ["429", "rate", "timeout", "temporar", "overloaded", "500", "502", "503", "504"])
-                if attempt >= self.max_retries or not retryable:
+            except RETRYABLE_ERRORS:
+                if attempt >= self.max_retries:
                     raise
                 time.sleep(self.retry_base_delay * (2 ** attempt))
-        raise last_err  # pragma: no cover
+                continue
+            if parsed is None:
+                raise ValueError("Model returned no parsed output (refusal or incomplete response)")
+            return parsed
 
     # ---------------------------
     # Retrieve decision
@@ -217,9 +208,8 @@ Return RetrieveDecision.""",
             text_format=RetrieveDecision,
         )
 
-        d = (out.decision or "").strip().lower()
-        if d not in {"yes", "no", "continue"}:
-            d = "yes"
+        # "continue" reuses earlier passages; with none to reuse it means retrieve.
+        d = out.decision
         if d == "continue" and not has_ctx:
             d = "yes"
 
@@ -277,11 +267,6 @@ Return PassageCandidate.""",
         )
 
         out.sentence = _clean_one_sentence(out.sentence)
-        out.critique.isrel = (out.critique.isrel or "").strip().lower()
-        out.critique.issup = (out.critique.issup or "").strip().lower()
-        out.critique.isuse = max(1, min(5, int(out.critique.isuse)))
-        out.critique.is_final = bool(out.critique.is_final)
-
         return out
 
     # ---------------------------
@@ -320,8 +305,6 @@ Return NoCtxStep.""",
         )
 
         out.sentence = _clean_one_sentence(out.sentence)
-        out.isuse = max(1, min(5, int(out.isuse)))
-        out.is_final = bool(out.is_final)
         return out
 
     # ---------------------------
@@ -329,9 +312,9 @@ Return NoCtxStep.""",
     # ---------------------------
 
     def _accept(self, isrel: str, issup: str) -> bool:
-        if self.require_relevant and (isrel or "").strip().lower() != "relevant":
+        if self.require_relevant and isrel != "relevant":
             return False
-        if self.require_supported and (issup or "").strip().lower() not in {"fully_supported", "partially_supported"}:
+        if self.require_supported and issup not in {"fully_supported", "partially_supported"}:
             return False
         return True
 
@@ -342,24 +325,42 @@ Return NoCtxStep.""",
             + self.w_use * _use_score(isuse)
         )
 
+    def _candidates(self, question: str, draft_txt: str, passages: List[Chunk], say) -> List[Candidate]:
+        """Generate and critique one candidate per passage; return the accepted ones."""
+        say(f"  {'chunk':<26}{'ISREL':<12}{'ISSUP':<21}{'ISUSE':<7}{'score':<7}verdict")
+        accepted: List[Candidate] = []
+        for p in passages:
+            cand = self.generate_candidate(question, draft_txt, p)
+            c = cand.critique
+            s = self._score(c.isrel, c.issup, c.isuse)
+            ok = bool(cand.sentence) and self._accept(c.isrel, c.issup)
+            say(f"  {p.chunk_id:<26}{c.isrel:<12}{c.issup:<21}{c.isuse:<7}{s:<7.2f}{'accepted' if ok else 'rejected'}")
+            if ok:
+                accepted.append(Candidate(chunk_id=p.chunk_id, sentence=cand.sentence, is_final=c.is_final, score=s))
+        return accepted
+
     # ---------------------------
     # Public API
     # ---------------------------
 
-    def answer(self, question: str, *, beam_size: int = 1) -> str:
+    def answer(self, question: str, *, beam_size: int = 1, trace: Optional[Callable[[str], None]] = None) -> str:
+        """Answer the question. `trace`, if given, is called with one line per event
+        (retrieval decision, candidate critique table, selected segment)."""
         if beam_size < 1:
             raise ValueError("beam_size must be positive")
+        say = trace or (lambda line: None)
         if beam_size <= 1:
-            return self._answer_greedy(question)
-        return self._answer_beam(question, beam_size)
+            return self._answer_greedy(question, say)
+        return self._answer_beam(question, beam_size, say)
 
-    def _answer_greedy(self, question: str) -> str:
+    def _answer_greedy(self, question: str, say) -> str:
         draft: List[str] = []
         ctx: List[Chunk] = []
 
-        for _ in range(self.max_steps):
+        for step_no in range(1, self.max_steps + 1):
             draft_txt = " ".join(draft).strip()
             dec = self.decide_retrieve(question, draft_txt, has_ctx=bool(ctx))
+            say(f"[step {step_no}] Retrieve={dec.decision}" + (f'  query="{dec.query}"' if dec.query else ""))
 
             if dec.decision == "yes":
                 ctx = self.kb.search(dec.query or question, self.top_k)
@@ -367,63 +368,42 @@ Return NoCtxStep.""",
                 ctx = []
             # continue => keep ctx
 
-            if ctx:
-                passages = ctx[: self.per_step_passages]
-                best: Optional[Candidate] = None
-
-                for p in passages:
-                    cand = self.generate_candidate(question, draft_txt, p)
-                    if not cand.sentence:
-                        continue
-                    if not self._accept(cand.critique.isrel, cand.critique.issup):
-                        continue
-
-                    s = self._score(cand.critique.isrel, cand.critique.issup, cand.critique.isuse)
-                    if best is None or s > best.score:
-                        best = Candidate(
-                            chunk_id=p.chunk_id,
-                            sentence=cand.sentence,
-                            is_final=cand.critique.is_final,
-                            score=s,
-                        )
-
-                if best is None:
-                    # no acceptable candidates -> safe fallback
-                    step = self.generate_noctx(question, draft_txt)
-                    if not step.sentence:
-                        break
-                    draft.append(step.sentence)
-                    if step.is_final:
-                        break
-                    continue
-
+            accepted = self._candidates(question, draft_txt, ctx, say) if ctx else []
+            if accepted:
+                # max() keeps the first of equal scores, i.e. the higher-ranked passage
+                best = max(accepted, key=lambda c: c.score)
+                say(f"  selected [{best.chunk_id}]: {best.sentence}")
                 draft.append(f"{best.sentence} [{best.chunk_id}]")
                 if best.is_final:
                     break
+                continue
 
-            else:
-                step = self.generate_noctx(question, draft_txt)
-                if not step.sentence:
-                    break
-                draft.append(step.sentence)
-                if step.is_final:
-                    break
+            # no retrieval, or no acceptable candidate -> answer without passages
+            ctx = []
+            step = self.generate_noctx(question, draft_txt)
+            if not step.sentence:
+                break
+            say(f"  no-context sentence: {step.sentence}")
+            draft.append(step.sentence)
+            if step.is_final:
+                break
 
         return " ".join(draft).strip()
 
-    def _answer_beam(self, question: str, beam_size: int) -> str:
+    def _answer_beam(self, question: str, beam_size: int, say) -> str:
         beams: List[Beam] = [Beam(draft=[], ctx=[], score=0.0, done=False)]
 
-        for _ in range(self.max_steps):
+        for step_no in range(1, self.max_steps + 1):
             expanded: List[Beam] = []
 
-            for b in beams:
+            for i, b in enumerate(beams, 1):
                 if b.done:
                     expanded.append(b)
                     continue
 
                 draft_txt = " ".join(b.draft).strip()
                 dec = self.decide_retrieve(question, draft_txt, has_ctx=bool(b.ctx))
+                say(f"[step {step_no}, beam {i}] Retrieve={dec.decision}" + (f'  query="{dec.query}"' if dec.query else ""))
 
                 if dec.decision == "yes":
                     ctx = self.kb.search(dec.query or question, self.top_k)
@@ -432,44 +412,27 @@ Return NoCtxStep.""",
                 else:
                     ctx = b.ctx  # continue
 
-                if ctx:
-                    passages = ctx[: self.per_step_passages]
-                    before_expansion = len(expanded)
-                    for p in passages:
-                        cand = self.generate_candidate(question, draft_txt, p)
-                        if not cand.sentence:
-                            continue
-                        if not self._accept(cand.critique.isrel, cand.critique.issup):
-                            continue
-
-                        s = self._score(cand.critique.isrel, cand.critique.issup, cand.critique.isuse)
-                        expanded.append(
-                            Beam(
-                                draft=b.draft + [f"{cand.sentence} [{p.chunk_id}]"],
-                                ctx=ctx,
-                                score=b.score + s,
-                                done=bool(cand.critique.is_final),
-                            )
+                accepted = self._candidates(question, draft_txt, ctx, say) if ctx else []
+                for cand in accepted:
+                    expanded.append(
+                        Beam(
+                            draft=b.draft + [f"{cand.sentence} [{cand.chunk_id}]"],
+                            ctx=ctx,
+                            score=b.score + cand.score,
+                            done=cand.is_final,
                         )
-                    if len(expanded) == before_expansion:
-                        step = self.generate_noctx(question, draft_txt)
-                        if step.sentence:
-                            expanded.append(Beam(
-                                draft=b.draft + [step.sentence], ctx=[],
-                                score=b.score + self.w_use * _use_score(step.isuse),
-                                done=bool(step.is_final),
-                            ))
-                else:
+                    )
+                if not accepted:
                     step = self.generate_noctx(question, draft_txt)
                     if not step.sentence:
                         continue
-                    s = self.w_use * _use_score(step.isuse)
+                    say(f"  no-context sentence: {step.sentence}")
                     expanded.append(
                         Beam(
                             draft=b.draft + [step.sentence],
                             ctx=[],
-                            score=b.score + s,
-                            done=bool(step.is_final),
+                            score=b.score + self.w_use * _use_score(step.isuse),
+                            done=step.is_final,
                         )
                     )
 
@@ -485,6 +448,8 @@ Return NoCtxStep.""",
                     uniq[key] = eb
 
             beams = sorted(uniq.values(), key=lambda x: x.mean_score, reverse=True)[:beam_size]
+            for i, b in enumerate(beams, 1):
+                say(f"  kept beam {i} (mean score {b.mean_score:.2f}{', done' if b.done else ''}): {b.draft[-1]}")
             if all(b.done for b in beams):
                 break
 
