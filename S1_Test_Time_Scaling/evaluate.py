@@ -26,12 +26,26 @@ SYSTEM_PROMPT = "Solve the problem. End with the final numeric answer on its own
 _NUMBER = re.compile(r"-?\d[\d,]*(?:\.\d+)?")
 
 
+_BOXED = re.compile(r"\\boxed\{([^{}]*)\}")
+
+
 def to_number(text):
-    """Parse the last number in text as an exact fraction, or return None."""
-    found = _NUMBER.findall(text or "")
+    """Parse the answer in text as an exact fraction, or return None.
+
+    Reasoning models usually mark the final answer as \\boxed{...}; when one is
+    present the last box is used, otherwise the last number in the text.
+    """
+    text = text or ""
+    boxes = _BOXED.findall(text)
+    found = _NUMBER.findall(boxes[-1] if boxes else text)
     if not found:
         return None
     return Fraction(found[-1].replace(",", "").rstrip("."))
+
+
+def is_complete(answer):
+    """True when the answer reached a final marker instead of being cut off."""
+    return bool(_BOXED.search(answer or ""))
 
 
 def is_correct(answer, gold):
@@ -60,12 +74,12 @@ def build_settings(thinking_caps, waits, max_thinking_tokens):
     return settings
 
 
-def evaluate(forcer, data, settings, out_path, answer_max_tokens=128, system_prompt=SYSTEM_PROMPT):
+def evaluate(forcer, data, settings, out_path, answer_max_tokens=1024, system_prompt=SYSTEM_PROMPT):
     """Run every setting on every question; return one summary dict per setting."""
     summaries = []
     with open(out_path, "w", encoding="utf-8") as out:
         for setting in settings:
-            correct = thinking = waits = capped = 0
+            correct = thinking = waits = capped = complete = 0
             for index, (question, gold) in enumerate(data):
                 result = forcer.generate(
                     question,
@@ -79,8 +93,10 @@ def evaluate(forcer, data, settings, out_path, answer_max_tokens=128, system_pro
                 thinking += result.thinking_tokens
                 waits += result.waits_injected
                 capped += result.capped
+                complete += is_complete(result.answer)
                 out.write(json.dumps({"setting": setting["name"], "index": index, "gold": gold,
                                       "answer": result.answer, "correct": ok,
+                                      "complete": is_complete(result.answer),
                                       "thinking_tokens": result.thinking_tokens,
                                       "waits_injected": result.waits_injected,
                                       "capped": result.capped}) + "\n")
@@ -88,9 +104,11 @@ def evaluate(forcer, data, settings, out_path, answer_max_tokens=128, system_pro
             n = len(data)
             summaries.append({**setting, "n": n, "correct": correct, "accuracy": correct / n,
                               "mean_thinking_tokens": thinking / n,
-                              "mean_waits_injected": waits / n, "capped": capped})
+                              "mean_waits_injected": waits / n, "capped": capped,
+                              "complete_answers": complete})
             print(f"{setting['name']:>10}  accuracy {correct}/{n} = {100 * correct / n:5.1f}%  "
-                  f"mean thinking tokens {thinking / n:7.1f}  capped {capped}", flush=True)
+                  f"mean thinking tokens {thinking / n:7.1f}  capped {capped}  "
+                  f"complete answers {complete}", flush=True)
     return summaries
 
 
@@ -106,7 +124,8 @@ def main():
                    help="num_ignore values to compare, at the full thinking budget")
     p.add_argument("--max-thinking-tokens", type=int, default=2048,
                    help="thinking budget used for the --waits settings")
-    p.add_argument("--answer-max-tokens", type=int, default=128)
+    p.add_argument("--answer-max-tokens", type=int, default=1024,
+                   help="large enough that a worked answer reaches its final line")
     p.add_argument("--output", default="results/gsm8k_scaling.jsonl")
     args = p.parse_args()
     if args.num_samples < 1:

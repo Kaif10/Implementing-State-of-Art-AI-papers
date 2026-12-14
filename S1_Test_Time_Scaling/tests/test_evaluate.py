@@ -31,6 +31,17 @@ def test_number_parsing_and_grading():
     assert not ev.is_correct("no number here", "18")
 
 
+def test_boxed_final_answer_wins_over_later_numbers():
+    answer = "Step 1: 16 - 3 = 13.\n\\boxed{18}\nChecked against 3 other cases."
+    assert ev.is_correct(answer, "18")
+    assert ev.is_complete(answer)
+    assert ev.is_correct("Total: \\boxed{\\$70,000}", "70000")
+    # A cut-off answer has no box, so the last number is used and it is flagged.
+    cut_off = "Profit = 200,000 - 130,000 ="
+    assert not ev.is_complete(cut_off)
+    assert not ev.is_correct(cut_off, "70000")
+
+
 def test_parse_gsm8k_takes_the_answer_after_the_marker():
     line = json.dumps({"question": "Q", "answer": "16 - 3 = <<16-3=13>>13\n#### 13"})
     assert ev.parse_gsm8k([line, ""]) == [("Q", "13")]

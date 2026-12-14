@@ -2,6 +2,8 @@ name: Model experiments
 # Measured runs for the two projects that need more memory than a laptop:
 # speculative decoding against a large target, and s1 budget forcing with a
 # reasoning model. Runs on a hosted CPU runner; results are uploaded as artifacts.
+# A push to experiments/s1* runs only the s1 jobs and experiments/spec* only the
+# speculative decoding jobs; any other experiments/ branch, or a manual run, runs both.
 on:
   workflow_dispatch:
   push:
@@ -14,6 +16,7 @@ env:
   HF_HUB_DISABLE_PROGRESS_BARS: '1'
 jobs:
   speculative-decoding:
+    if: github.event_name == 'workflow_dispatch' || !startsWith(github.ref_name, 'experiments/s1')
     runs-on: ubuntu-latest
     timeout-minutes: 240
     strategy:
@@ -57,6 +60,7 @@ jobs:
           path: Speculative_Decoding/out
 
   speculative-distribution-check:
+    if: github.event_name == 'workflow_dispatch' || !startsWith(github.ref_name, 'experiments/s1')
     runs-on: ubuntu-latest
     timeout-minutes: 240
     defaults:
@@ -82,6 +86,7 @@ jobs:
           path: Speculative_Decoding/out
 
   s1-scaling:
+    if: github.event_name == 'workflow_dispatch' || !startsWith(github.ref_name, 'experiments/spec')
     runs-on: ubuntu-latest
     timeout-minutes: 350
     strategy:
@@ -89,10 +94,13 @@ jobs:
       matrix:
         include:
           - {name: cap32, args: '--thinking-caps 32 --waits'}
+          - {name: cap64, args: '--thinking-caps 64 --waits'}
           - {name: cap128, args: '--thinking-caps 128 --waits'}
-          - {name: cap512, args: '--thinking-caps 512 --waits'}
+          - {name: cap256, args: '--thinking-caps 256 --waits'}
           - {name: waits0, args: '--thinking-caps --waits 0'}
+          - {name: waits1, args: '--thinking-caps --waits 1'}
           - {name: waits2, args: '--thinking-caps --waits 2'}
+          - {name: waits4, args: '--thinking-caps --waits 4'}
     defaults:
       run:
         working-directory: S1_Test_Time_Scaling
@@ -108,7 +116,7 @@ jobs:
       - name: Accuracy at this thinking budget
         run: >
           python evaluate.py --model deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B
-          --num-samples 50 ${{ matrix.args }} --max-thinking-tokens 1024 --answer-max-tokens 256
+          --num-samples 50 ${{ matrix.args }} --max-thinking-tokens 2048 --answer-max-tokens 1024
           --output out/gsm8k_${{ matrix.name }}.jsonl
           | tee out_${{ matrix.name }}.txt
       - name: Keep the console log with the results
@@ -121,6 +129,7 @@ jobs:
           path: S1_Test_Time_Scaling/out
 
   s1-demo:
+    if: github.event_name == 'workflow_dispatch' || !startsWith(github.ref_name, 'experiments/spec')
     runs-on: ubuntu-latest
     timeout-minutes: 120
     defaults:
@@ -138,7 +147,7 @@ jobs:
       - name: One question at three thinking budgets
         run: |
           mkdir -p out
-          python demo.py --model deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B --budgets 0 1 2 --max-thinking-tokens 1024 --answer-max-tokens 256 --show-thinking --output out/demo_r1-distill-1.5b.json | tee out/demo_r1-distill-1.5b.txt
+          python demo.py --model deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B --budgets 0 1 2 --max-thinking-tokens 2048 --answer-max-tokens 1024 --show-thinking --output out/demo_r1-distill-1.5b.json | tee out/demo_r1-distill-1.5b.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:

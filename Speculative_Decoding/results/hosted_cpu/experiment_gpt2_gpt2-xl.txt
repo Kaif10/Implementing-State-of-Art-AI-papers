@@ -1,0 +1,18 @@
+device: cpu  dtype: float32  threads: 2
+target: gpt2-xl   draft: gpt2
+
+per-forward latency  draft=18.4 ms  target=202.9 ms  ->  c = 0.091
+
+baseline median: 20.14s (4.77 tok/s)
+ K  acceptance  tgt fwd   tok/s  speedup  predicted (c*(K+1)+1)
+ 1       0.678     57.7    4.15    0.87x      1.42x
+ 2       0.669     45.3    4.79    1.01x      1.67x
+ 3       0.723     37.3    5.68    1.19x      1.93x
+ 4       0.739     32.7    5.70    1.20x      2.06x
+ 6       0.804     24.7    6.66    1.40x      2.44x
+ 8       0.705     31.7    4.85    1.02x      1.79x
+Raw timings saved to out/experiment_gpt2_gpt2-xl.json
+The prediction assumes constant acceptance and that verifying K+1 positions
+costs one single-token target forward. Prefill, K-dependent verification,
+sampling and Python overhead can cause gaps; these measurements alone do not
+identify which one dominates.
