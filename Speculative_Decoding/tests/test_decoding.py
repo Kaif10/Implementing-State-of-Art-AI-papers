@@ -9,7 +9,7 @@ import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import speculative_decoding as sd
-from experiment import measure_cost_ratio, predicted_speedup
+from experiment import measure_cost_ratio, predicted_speedup, speedup_from_measured_costs
 
 
 class TinyCausalModel:
@@ -265,3 +265,11 @@ def test_random_transformer_cache_matches_reference():
         speculative, _ = sd.speculative_generate_cached(target, draft, ids, 8, K=3, temperature=0)
         assert torch.equal(reference, cached)
         assert torch.equal(reference, speculative)
+
+
+def test_measured_cost_prediction_reduces_to_the_formula_when_verification_is_one_forward():
+    K, alpha, c = 4, 0.7, 0.1
+    assert speedup_from_measured_costs(K, alpha, c * 2.0, 2.0, 2.0) == pytest.approx(
+        predicted_speedup(K, alpha, c, extra_draft_steps=1))
+    # Verification that costs three single forwards cuts the expected speedup.
+    assert speedup_from_measured_costs(K, alpha, c * 2.0, 2.0, 6.0) < 1.0

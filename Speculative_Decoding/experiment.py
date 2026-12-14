@@ -82,6 +82,36 @@ def measure_cost_ratio(target, draft, input_ids, reps=20, warmup=3):
     return t_draft / t_target, t_draft, t_target
 
 
+def measure_verify_cost(target, input_ids, Ks, reps=10, warmup=2):
+    """Seconds for one cached target forward over K+1 new positions, per K.
+
+    This is what a verification step costs. The paper's formula prices it at
+    one single-token forward; here it is timed directly, the same way as the
+    single-token forward in measure_cost_ratio (minimum of the repeats).
+    """
+    costs = {}
+    with torch.no_grad():
+        for K in Ks:
+            times = []
+            for i in range(warmup + reps):
+                cache, anchor = _prime(target, input_ids)
+                verify_in = anchor.repeat(1, K + 1)
+                _, elapsed = timed(
+                    lambda: target(verify_in, past_key_values=cache, use_cache=True),
+                    input_ids.device,
+                )
+                if i >= warmup:
+                    times.append(elapsed)
+            costs[K] = min(times)
+    return costs
+
+
+def speedup_from_measured_costs(K, alpha, t_draft, t_target, t_verify):
+    """Expected speedup when a round costs K+1 draft forwards plus one timed verification."""
+    tokens_per_round = sum(alpha ** i for i in range(K + 1))
+    return tokens_per_round * t_target / ((K + 1) * t_draft + t_verify)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--draft", default="distilgpt2")
@@ -118,7 +148,10 @@ def main():
     # --- measure the cost ratio c ----------------------------------------- #
     c, td, tt = measure_cost_ratio(target, draft, ids)
     print(f"per-forward latency  draft={td*1e3:.1f} ms  target={tt*1e3:.1f} ms"
-          f"  ->  c = {c:.3f}\n")
+          f"  ->  c = {c:.3f}")
+    verify = measure_verify_cost(target, ids, args.Ks)
+    print("verification forward over K+1 positions, relative to one single-token forward:")
+    print("  " + "  ".join(f"K={K}: {verify[K] / tt:.2f}x" for K in args.Ks) + "\n")
 
     # Warm up each path, then retain every synchronized timing.
     def measure(fn):
@@ -135,7 +168,7 @@ def main():
     base_t = statistics.median(r["seconds"] for r in baseline)
     results = []
     print(f"baseline median: {base_t:.2f}s ({n / base_t:.2f} tok/s)")
-    print(" K  acceptance  tgt fwd   tok/s  speedup  predicted (c*(K+1)+1)")
+    print(" K  acceptance  tgt fwd   tok/s  speedup  formula (c*(K+1)+1)  with measured verify cost")
     for K in args.Ks:
         runs = measure(lambda: speculative_generate_cached(
             target, draft, ids, n, K=K, **gen_kwargs))
@@ -143,16 +176,19 @@ def main():
         alpha = statistics.mean(r["acceptance_rate"] for r in runs)
         forwards = statistics.mean(r["target_forwards"] for r in runs)
         estimate = predicted_speedup(K, alpha, c, extra_draft_steps=1)
+        costed = speedup_from_measured_costs(K, alpha, td, tt, verify[K])
         row = {"K": K, "runs": runs, "median_seconds": spec_t,
                "acceptance_rate": alpha, "mean_target_forwards": forwards,
                "tokens_per_second": n / spec_t, "speedup": base_t / spec_t,
                "speedup_min": base_t / max(r["seconds"] for r in runs),
                "speedup_max": base_t / min(r["seconds"] for r in runs),
                "predicted_speedup": estimate,
+               "verify_seconds": verify[K], "verify_cost_ratio": verify[K] / tt,
+               "predicted_with_measured_verify": costed,
                "paper_formula_speedup": predicted_speedup(K, alpha, c)}
         results.append(row)
         print(f"{K:2d} {alpha:11.3f} {forwards:8.1f} {n / spec_t:7.2f} "
-              f"{base_t / spec_t:7.2f}x {estimate:9.2f}x")
+              f"{base_t / spec_t:7.2f}x {estimate:12.2f}x {costed:20.2f}x")
 
     report = {"config": vars(args), "device": device, "dtype": dtype_name,
               "torch_version": torch.__version__, "threads": torch.get_num_threads(),
@@ -163,10 +199,10 @@ def main():
               "baseline_tokens_per_second": n / base_t, "results": results}
     Path(args.output).write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(f"Raw timings saved to {args.output}")
-    print("The prediction assumes constant acceptance and that verifying K+1 positions")
-    print("costs one single-token target forward. Prefill, K-dependent verification,")
-    print("sampling and Python overhead can cause gaps; these measurements alone do not")
-    print("identify which one dominates.")
+    print("The formula assumes constant acceptance and that verifying K+1 positions")
+    print("costs one single-token target forward. The last column replaces that")
+    print("assumption with the verification cost timed above; what remains between it")
+    print("and the measured speedup is sampling, cache bookkeeping and Python overhead.")
 
 
 if __name__ == "__main__":
