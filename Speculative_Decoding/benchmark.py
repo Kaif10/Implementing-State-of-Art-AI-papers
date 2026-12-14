@@ -17,6 +17,7 @@ Example:
 """
 
 import argparse
+import statistics
 import time
 
 import torch
@@ -67,14 +68,16 @@ def main():
     ap.add_argument("--temperature", type=float, default=0.7)
     ap.add_argument("--top-k", type=int, default=0)
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--repeats", type=int, default=1,
+                    help="time both methods this many times, alternating, and report the median")
     ap.add_argument("--device", default=None)
     ap.add_argument("--dtype", default=None,
                     help="float16 / bfloat16 / float32 (default: float16 on mps/cuda, float32 on cpu)")
     ap.add_argument("--no-cache", action="store_true",
                     help="use the simple O(n^2) uncached path instead of the KV-cached one")
     args = ap.parse_args()
-    if args.max_new_tokens < 1 or args.K < 1:
-        ap.error("max-new-tokens and K must be positive")
+    if args.max_new_tokens < 1 or args.K < 1 or args.repeats < 1:
+        ap.error("max-new-tokens, K and repeats must be positive")
 
     ar_fn = autoregressive_generate if args.no_cache else autoregressive_generate_cached
     spec_fn = speculative_generate if args.no_cache else speculative_generate_cached
@@ -115,11 +118,17 @@ def main():
     ar_fn(target, input_ids, 2, **gen_kwargs)
     spec_fn(target, draft, input_ids, 2, K=args.K, **gen_kwargs)
 
-    print("running baseline (autoregressive, target only)...")
-    (base_ids, _), base_t = timed(run_baseline, device)
-
-    print("running speculative decoding...")
-    (spec_ids, stats), spec_t = timed(run_speculative, device)
+    # Same seed every repeat, so each repeat generates the same tokens and only
+    # the clock differs. Alternating the two methods spreads machine drift evenly.
+    base_times, spec_times = [], []
+    for repeat in range(args.repeats):
+        print(f"run {repeat + 1}/{args.repeats}: baseline (autoregressive, target only)...")
+        (base_ids, _), seconds = timed(run_baseline, device)
+        base_times.append(seconds)
+        print(f"run {repeat + 1}/{args.repeats}: speculative decoding...")
+        (spec_ids, stats), seconds = timed(run_speculative, device)
+        spec_times.append(seconds)
+    base_t, spec_t = statistics.median(base_times), statistics.median(spec_times)
 
     n = args.max_new_tokens
     print("\n" + "=" * 64)
@@ -136,6 +145,10 @@ def main():
     print(f"{'autoregressive':<26}{base_t:>12.2f}{n / base_t:>12.2f}")
     print(f"{'speculative':<26}{spec_t:>12.2f}{n / spec_t:>12.2f}")
     print("-" * 64)
+    if args.repeats > 1:
+        print(f"median of {args.repeats} runs each; autoregressive "
+              f"{min(base_times):.2f}-{max(base_times):.2f}s, "
+              f"speculative {min(spec_times):.2f}-{max(spec_times):.2f}s")
     print(f"speedup:                {base_t / spec_t:>6.2f}x")
     print(f"draft acceptance rate:  {stats['acceptance_rate'] * 100:>6.1f}%  "
           f"({stats['accepted']}/{stats['proposed']} drafted tokens accepted)")

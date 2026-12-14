@@ -32,7 +32,7 @@ jobs:
           - name: speculative-decoding
             dir: Speculative_Decoding
             warm: python benchmark.py --draft gpt2 --target gpt2-xl --max-new-tokens 4 --K 2 --temperature 0
-            run: python benchmark.py --draft gpt2 --target gpt2-xl --max-new-tokens 96 --K 4 --temperature 0
+            run: python benchmark.py --draft gpt2 --target gpt2-xl --max-new-tokens 96 --K 4 --temperature 0 --repeats 3
           - name: s1
             dir: S1_Test_Time_Scaling
             warm: python demo.py --budgets 0 --max-thinking-tokens 8 --answer-max-tokens 8

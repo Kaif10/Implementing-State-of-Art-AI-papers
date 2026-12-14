@@ -146,6 +146,8 @@ def main():
         row = {"K": K, "runs": runs, "median_seconds": spec_t,
                "acceptance_rate": alpha, "mean_target_forwards": forwards,
                "tokens_per_second": n / spec_t, "speedup": base_t / spec_t,
+               "speedup_min": base_t / max(r["seconds"] for r in runs),
+               "speedup_max": base_t / min(r["seconds"] for r in runs),
                "predicted_speedup": estimate,
                "paper_formula_speedup": predicted_speedup(K, alpha, c)}
         results.append(row)

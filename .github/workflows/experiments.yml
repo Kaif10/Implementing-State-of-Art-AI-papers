@@ -45,13 +45,13 @@ jobs:
       - name: Speedup against draft length
         run: >
           python experiment.py --draft ${{ matrix.draft }} --target ${{ matrix.target }}
-          --Ks 1 2 3 4 6 8 --max-new-tokens 96 --repeats 3
+          --Ks 1 2 3 4 6 8 --max-new-tokens 96 --repeats 10
           --output out/experiment_${{ matrix.draft }}_${{ matrix.target }}.json
           | tee out/experiment_${{ matrix.draft }}_${{ matrix.target }}.txt
       - name: Greedy output equals the target's output
         run: >
           python benchmark.py --draft ${{ matrix.draft }} --target ${{ matrix.target }}
-          --max-new-tokens 96 --K 4 --temperature 0
+          --max-new-tokens 96 --K 4 --temperature 0 --repeats 5
           | tee out/benchmark_${{ matrix.draft }}_${{ matrix.target }}.txt
       - uses: actions/upload-artifact@v4
         if: always()
