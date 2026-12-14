@@ -1,18 +1,20 @@
 device: cpu  dtype: float32  threads: 2
 target: gpt2-xl   draft: distilgpt2
 
-per-forward latency  draft=21.1 ms  target=223.4 ms  ->  c = 0.095
+per-forward latency  draft=21.6 ms  target=231.1 ms  ->  c = 0.093
+verification forward over K+1 positions, relative to one single-token forward:
+  K=1: 1.96x  K=2: 2.76x  K=3: 2.75x  K=4: 2.88x  K=6: 2.90x  K=8: 3.45x
 
-baseline median: 22.39s (4.29 tok/s)
- K  acceptance  tgt fwd   tok/s  speedup  predicted (c*(K+1)+1)
- 1       0.606     60.0    3.19    0.74x      1.35x
- 2       0.613     48.7    2.81    0.66x      1.55x
- 3       0.567     47.3    2.76    0.64x      1.50x
- 4       0.656     39.3    3.25    0.76x      1.73x
- 6       0.606     41.0    2.64    0.62x      1.48x
- 8       0.615     37.7    2.57    0.60x      1.39x
+baseline median: 23.32s (4.12 tok/s)
+ K  acceptance  tgt fwd   tok/s  speedup  formula (c*(K+1)+1)  with measured verify cost
+ 1       0.649     58.6    3.16    0.77x         1.39x                 0.77x
+ 2       0.631     47.5    2.83    0.69x         1.59x                 0.67x
+ 3       0.609     44.3    2.87    0.70x         1.61x                 0.71x
+ 4       0.670     37.2    3.35    0.81x         1.79x                 0.78x
+ 6       0.607     39.9    2.77    0.67x         1.49x                 0.69x
+ 8       0.617     37.7    2.56    0.62x         1.40x                 0.60x
 Raw timings saved to out/experiment_distilgpt2_gpt2-xl.json
-The prediction assumes constant acceptance and that verifying K+1 positions
-costs one single-token target forward. Prefill, K-dependent verification,
-sampling and Python overhead can cause gaps; these measurements alone do not
-identify which one dominates.
+The formula assumes constant acceptance and that verifying K+1 positions
+costs one single-token target forward. The last column replaces that
+assumption with the verification cost timed above; what remains between it
+and the measured speedup is sampling, cache bookkeeping and Python overhead.

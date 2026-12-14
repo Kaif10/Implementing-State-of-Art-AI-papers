@@ -1,0 +1,63 @@
+device: cpu  dtype: float32
+loading target: gpt2-large
+loading draft:  distilgpt2
+
+mode: KV-cached
+warming up...
+run 1/5: baseline (autoregressive, target only)...
+run 1/5: speculative decoding...
+run 2/5: baseline (autoregressive, target only)...
+run 2/5: speculative decoding...
+run 3/5: baseline (autoregressive, target only)...
+run 3/5: speculative decoding...
+run 4/5: baseline (autoregressive, target only)...
+run 4/5: speculative decoding...
+run 5/5: baseline (autoregressive, target only)...
+run 5/5: speculative decoding...
+
+================================================================
+prompt: 'The future of artificial intelligence is'
+================================================================
+
+--- baseline output ---
+The future of artificial intelligence is in the hands of the people who build it.
+
+The future of artificial intelligence is in the hands of the people who build it.
+
+The future of artificial intelligence is in the hands of the people who build it.
+
+The future of artificial intelligence is in the hands of the people who build it.
+
+The future of artificial intelligence is in the hands of the people who build it.
+
+The future of artificial intelligence is in the hands of the people
+
+--- speculative output ---
+The future of artificial intelligence is in the hands of the people who build it.
+
+The future of artificial intelligence is in the hands of the people who build it.
+
+The future of artificial intelligence is in the hands of the people who build it.
+
+The future of artificial intelligence is in the hands of the people who build it.
+
+The future of artificial intelligence is in the hands of the people who build it.
+
+The future of artificial intelligence is in the hands of the people
+
+================================================================
+method                        time (s)       tok/s
+----------------------------------------------------------------
+autoregressive                   11.55        8.31
+speculative                       7.27       13.20
+----------------------------------------------------------------
+median of 5 runs each; autoregressive 11.49-11.65s, speculative 7.19-7.42s
+speedup:                  1.59x
+draft acceptance rate:    90.2%  (74/82 drafted tokens accepted)
+target forward passes:  25  (vs 96 for autoregressive; 71 saved)
+K (draft length):       4
+outputs identical:      True
+================================================================
+
+Greedy decoding: speculative output must equal the target's own greedy
+output token for token. The line above is the measured torch.equal result.

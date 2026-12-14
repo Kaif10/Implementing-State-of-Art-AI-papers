@@ -1,0 +1,18 @@
+device: cpu  dtype: float32  threads: 2
+target: gpt2-large   draft: distilgpt2
+
+per-forward latency  draft=12.5 ms  target=113.7 ms  ->  c = 0.110
+
+baseline median: 11.43s (8.40 tok/s)
+ K  acceptance  tgt fwd   tok/s  speedup  predicted (c*(K+1)+1)
+ 1       0.653     58.5    7.23    0.86x      1.36x
+ 2       0.636     47.5    8.04    0.96x      1.54x
+ 3       0.650     41.7    8.66    1.03x      1.63x
+ 4       0.661     37.4    8.97    1.07x      1.66x
+ 6       0.665     34.4    8.26    0.98x      1.59x
+ 8       0.699     31.6    8.02    0.95x      1.60x
+Raw timings saved to out/experiment_distilgpt2_gpt2-large.json
+The prediction assumes constant acceptance and that verifying K+1 positions
+costs one single-token target forward. Prefill, K-dependent verification,
+sampling and Python overhead can cause gaps; these measurements alone do not
+identify which one dominates.

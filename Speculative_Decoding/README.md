@@ -84,86 +84,112 @@ python benchmark.py --no-cache                                  # the O(n^2) unc
 `benchmark.py`, `experiment.py` and `verify_lossless.py` accept `--device`;
 the first two also take `--dtype` and `--top-k`.
 
-Demo command (same small pair, CPU is enough): greedy decoding,
-so it prints the two identical texts, `outputs identical: True` (the measured
-`torch.equal` result), the acceptance rate, the target forward passes saved,
-and the measured speedup. It times each method once, so its speedup figure is
-noisier than the repeated measurement in `experiment.py`.
+Demo command (the pair behind the results below, about 7 GB of RAM): greedy
+decoding, so it prints the two identical texts, `outputs identical: True` (the
+measured `torch.equal` result), the acceptance rate, the target forward passes
+saved, and the speedup as the median of three alternating runs. The recording
+at the top is this command on a hosted CPU runner; its first line names the CPU.
 
 ```bash
-python benchmark.py --max-new-tokens 64 --K 4 --temperature 0
+python benchmark.py --draft gpt2 --target gpt2-xl --max-new-tokens 96 --K 4 --temperature 0 --repeats 3
 ```
 
 ## Results: measured vs the paper's formula
 
-`experiment.py` on a GitHub-hosted runner, **CPU only**:
+`experiment.py` on GitHub-hosted runners, **CPU only**: 4 vCPUs (2 torch
+threads), 16 GB RAM, Linux, torch 2.5.1+cpu, float32, KV-cached. 96 new
+tokens at temperature 0.7, one prompt, a warm-up run and then timed repeats per
+setting (median time, mean acceptance). Three draft/target pairs were each run
+three times on whatever runner GitHub assigned, nine runs in all.
 
-- Hardware: AMD EPYC 7763, 4 vCPUs (2 torch threads), 16 GB RAM, Linux;
-  torch 2.5.1+cpu, float32.
-- 96 new tokens, temperature 0.7, one prompt, 3 timed repeats per setting
-  after a warm-up run (median time, mean acceptance), KV-cached.
-- Each pair ran on its own runner, so compare speedups within a row, not
-  tokens per second across rows.
+**On these CPUs speculative decoding lands between a modest speedup and a
+slowdown, and which one depends on the machine.**
 
-| draft -> target | cost ratio c | acceptance | baseline tok/s | best measured speedup |
-|---|---|---|---|---|
-| `gpt2 -> gpt2-xl` | 0.091 | 67% to 80% | 4.77 | 1.40x at K=6 |
-| `distilgpt2 -> gpt2-large` | 0.158 | 64% to 72% | 6.72 | 0.85x at K=2 |
-| `distilgpt2 -> gpt2-xl` | 0.095 | 57% to 66% | 4.29 | 0.76x at K=4 |
-
-**`gpt2 -> gpt2-xl` is faster than plain decoding at K = 2, 3, 4, 6 and 8,
-peaking at 1.40x with K = 6.** Full sweep for that pair:
-
-| K | acceptance | target forwards | tok/s | measured speedup | predicted, `c*(K+1)+1` | paper formula, `c*K+1` |
+| run | draft -> target | runner CPU | cost ratio c | repeats | best speedup in the sweep | greedy, K=4 |
 |---|---|---|---|---|---|---|
-| 1 | 67.8% | 57.7 | 4.15 | 0.87x | 1.42x | 1.54x |
-| 2 | 66.9% | 45.3 | 4.79 | 1.01x | 1.67x | 1.79x |
-| 3 | 72.3% | 37.3 | 5.68 | 1.19x | 1.93x | 2.06x |
-| 4 | 73.9% | 32.7 | 5.70 | 1.20x | 2.06x | 2.19x |
-| 6 | 80.4% | 24.7 | 6.66 | 1.40x | 2.44x | 2.59x |
-| 8 | 70.5% | 31.7 | 4.85 | 1.02x | 1.79x | 1.88x |
+| 3 | `gpt2 -> gpt2-xl` | Intel Xeon 6975P-C | 0.094 | 10 | 1.19x at K=3 | 1.11x |
+| 3 | `distilgpt2 -> gpt2-large` | AMD EPYC 7763 | 0.162 | 10 | 0.85x at K=1 | 1.13x |
+| 3 | `distilgpt2 -> gpt2-xl` | AMD EPYC 7763 | 0.093 | 10 | 0.81x at K=4 | 0.71x |
+| 2 | `gpt2 -> gpt2-xl` | AMD EPYC 9V74 | 0.130 | 10 | 0.81x at K=6 | 0.73x |
+| 2 | `distilgpt2 -> gpt2-large` | Intel Xeon 6973P-C | 0.110 | 10 | 1.07x at K=4 | 1.59x |
+| 2 | `distilgpt2 -> gpt2-xl` | Intel Xeon 6975P-C | 0.054 | 10 | 1.15x at K=4 | 1.00x |
+| 1 | `gpt2 -> gpt2-xl` | Intel Xeon 6975P-C | 0.091 | 3 | 1.40x at K=6 | 1.12x |
+| 1 | `distilgpt2 -> gpt2-large` | AMD EPYC 7763 | 0.158 | 3 | 0.85x at K=2 | 1.09x |
+| 1 | `distilgpt2 -> gpt2-xl` | AMD EPYC 7763 | 0.095 | 3 | 0.76x at K=4 | 0.68x |
+
+- The 4 runs that landed on Intel Xeon runners all have a draft length that is
+  faster than plain decoding (best 1.07x to 1.40x). The 5 runs on AMD EPYC
+  runners are slower at every draft length in the sweep (best 0.76x to 0.85x).
+- Within one run the timings are tight (the ten baseline repeats in the first
+  row span 20.4s to 20.6s), so the spread is between machines.
+- The greedy column is a separate single-prompt run at K=4 and ranges from
+  0.68x to 1.59x; it depends on how much of that one continuation the draft
+  gets right.
+- In all nine runs greedy decoding returned exactly the target model's own
+  output (`outputs identical: True` in every `benchmark_*.txt`), and in the
+  sweeps target forward passes fell from 96 to between 24.7 and 60.0.
+
+### Why the formula overshoots on a CPU
+
+The paper's formula charges a verification step, one target forward over K+1
+new positions, the same as a single-token forward. That holds when the hardware
+has idle parallel capacity. Run 3 times that step directly: on these runners it
+costs 1.60x to 3.45x a single-token forward.
+
+`gpt2 -> gpt2-xl` on Intel Xeon 6975P-C (c = 0.094, baseline 4.68 tok/s):
+
+| K | acceptance | target forwards | verification cost | measured speedup | formula, `c*(K+1)+1` | with measured verification cost |
+|---|---|---|---|---|---|---|
+| 1 | 70.6% | 56.5 | 1.60x | 0.88x | 1.44x | 0.95x |
+| 2 | 69.5% | 44.5 | 1.74x | 1.05x | 1.70x | 1.08x |
+| 3 | 72.0% | 37.5 | 1.76x | 1.19x | 1.90x | 1.22x |
+| 4 | 70.0% | 35.5 | 1.90x | 1.15x | 1.89x | 1.17x |
+| 6 | 73.8% | 29.4 | 2.08x | 1.16x | 2.03x | 1.23x |
+| 8 | 72.5% | 28.7 | 2.10x | 1.07x | 1.86x | 1.17x |
+
+`distilgpt2 -> gpt2-xl` on AMD EPYC 7763 (c = 0.093, baseline 4.12 tok/s):
+
+| K | acceptance | target forwards | verification cost | measured speedup | formula, `c*(K+1)+1` | with measured verification cost |
+|---|---|---|---|---|---|---|
+| 1 | 64.9% | 58.6 | 1.96x | 0.77x | 1.39x | 0.77x |
+| 2 | 63.1% | 47.5 | 2.76x | 0.69x | 1.59x | 0.67x |
+| 3 | 60.9% | 44.3 | 2.75x | 0.70x | 1.61x | 0.71x |
+| 4 | 67.0% | 37.2 | 2.88x | 0.81x | 1.79x | 0.78x |
+| 6 | 60.7% | 39.9 | 2.90x | 0.67x | 1.49x | 0.69x |
+| 8 | 61.7% | 37.7 | 3.45x | 0.62x | 1.40x | 0.60x |
+
+The last column keeps the formula's expected tokens per round and prices the
+round from measured costs: K+1 draft forwards plus one timed verification.
+Across the 18 settings of run 3 it is within 0.09x of the measured speedup
+(mean gap 0.04x); the idealized formula is off by 0.40x to 0.97x. So the
+paper's analysis holds here once verification is priced at what it costs on
+the machine, and whether the method wins comes down to how expensive a
+multi-position forward is on that CPU.
 
 ```bash
-python experiment.py --draft gpt2 --target gpt2-xl --Ks 1 2 3 4 6 8 --max-new-tokens 96 --repeats 3 --output results/hosted_cpu/experiment_gpt2_gpt2-xl.json
+python experiment.py --draft gpt2 --target gpt2-xl --Ks 1 2 3 4 6 8 --max-new-tokens 96 --repeats 10 --output results/hosted_cpu/experiment_gpt2_gpt2-xl.json
 ```
 
-What the three pairs show:
-
-- **The speedup depends on acceptance, not only on a cheap draft.** Both
-  `gpt2-xl` pairs have a draft about 11x cheaper than the target (c near 0.09),
-  but `distilgpt2` gets 57% to 66% of its tokens accepted against
-  67% to 80% for `gpt2`, and it is slower than the baseline at every K.
-- **Measured speedup is below the formula at every setting.** The formula
-  assumes the target verifies K+1 positions for the price of one single-token
-  forward. That holds on hardware with idle parallel compute; on two CPU
-  threads a K+1 position forward costs more than a single one. These runs do
-  not separate that cost from sampling and Python overhead.
-- **The mechanism is visible in every run:** target forward passes drop from
-  96 to between 24.7 and 60.0.
-
 The paper reports 2x to 3x with a draft far smaller than its target on
-accelerators. These runs do not reach that: they are small GPT-2 checkpoints on
-a CPU, and the best case here is 1.40x.
+accelerators, where verification is close to free. These runs do not test that
+regime: they are GPT-2 checkpoints on shared CPUs, and nothing here was run on
+a GPU.
 
-Every timing is in [`results/hosted_cpu/`](results/hosted_cpu), one JSON per
-pair, with the runner's CPU and memory in the `machine_*.txt` files. The
-workflow that produced them is `.github/workflows/experiments.yml`.
+Files: run 3 is in [`results/hosted_cpu/`](results/hosted_cpu) and runs 1 and 2
+in its `run1/` and `run2/` folders, one JSON per pair with every individual
+timing and a `machine_*.txt` with the runner's CPU. Runs 1 and 2 predate the
+verification timing. The workflow is `.github/workflows/experiments.yml`.
 
-Output correctness on the same runner:
+Sampling correctness on the same runners: 1000 samples from the speculative
+decoder (uncached and KV-cached) are as close to the target's exact next-token
+distribution as 1000 samples drawn from the target itself, total variation
+0.361 and 0.364 against a sampling-noise yardstick of 0.385, while the draft
+model alone is at 0.517 (`verify_lossless_1000.txt`).
 
-- Greedy decoding returned exactly the target model's own output for all
-  three pairs (`benchmark_*.txt`, `outputs identical: True`).
-- With sampling, 1000 samples from the speculative decoder (uncached and
-  KV-cached) are as close to the target's exact next-token distribution as
-  1000 samples drawn from the target itself: total variation 0.361 and 0.364
-  against a sampling-noise yardstick of 0.385, while the draft model alone is
-  at 0.517 (`verify_lossless_1000.txt`).
-
-An earlier run on a laptop CPU with `distilgpt2 -> gpt2` is kept in
+An earlier laptop run with `distilgpt2 -> gpt2` is kept in
 [`results/experiment_cpu.json`](results/experiment_cpu.json). That draft is
 only 1.7x cheaper than its target (c = 0.595) and the run was slower than the
-baseline at every K (0.47x to 0.68x), which is what the formula predicts for a
-draft that close in cost.
+baseline at every K (0.47x to 0.68x).
 
 The paper's estimate is `(1-alpha**(K+1))/((1-alpha)*(c*K+1))`. The cached
 implementation here runs one additional draft forward per round to keep its

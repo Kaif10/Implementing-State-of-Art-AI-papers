@@ -5,7 +5,7 @@
 
 ![Actual terminal screen recording of S1_Test_Time_Scaling](media/terminal-demo.gif)
 
-Screen recording of this implementation (Hugging Face / Qwen2.5-0.5B-Instruct (CPU)), at normal playback speed. The animation plays inline. Commands, source revision, and terminal output are saved in `media/`.
+Terminal recording of this implementation (Hugging Face / DeepSeek-R1-Distill-Qwen-1.5B (CPU)), captured on a GitHub-hosted runner because the model does not fit the development laptop. Pauses longer than three seconds are shortened; the run took 796 seconds. The command, source revision, timed capture and terminal output are saved in `media/`.
 
 
 A tiny, honest reimplementation of the core inference-time idea from

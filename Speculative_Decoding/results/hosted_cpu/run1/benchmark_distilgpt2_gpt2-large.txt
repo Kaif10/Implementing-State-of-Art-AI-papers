@@ -1,0 +1,54 @@
+device: cpu  dtype: float32
+loading target: gpt2-large
+loading draft:  distilgpt2
+
+mode: KV-cached
+warming up...
+running baseline (autoregressive, target only)...
+running speculative decoding...
+
+================================================================
+prompt: 'The future of artificial intelligence is'
+================================================================
+
+--- baseline output ---
+The future of artificial intelligence is in the hands of the people who build it.
+
+The future of artificial intelligence is in the hands of the people who build it.
+
+The future of artificial intelligence is in the hands of the people who build it.
+
+The future of artificial intelligence is in the hands of the people who build it.
+
+The future of artificial intelligence is in the hands of the people who build it.
+
+The future of artificial intelligence is in the hands of the people
+
+--- speculative output ---
+The future of artificial intelligence is in the hands of the people who build it.
+
+The future of artificial intelligence is in the hands of the people who build it.
+
+The future of artificial intelligence is in the hands of the people who build it.
+
+The future of artificial intelligence is in the hands of the people who build it.
+
+The future of artificial intelligence is in the hands of the people who build it.
+
+The future of artificial intelligence is in the hands of the people
+
+================================================================
+method                        time (s)       tok/s
+----------------------------------------------------------------
+autoregressive                   13.96        6.88
+speculative                      12.76        7.52
+----------------------------------------------------------------
+speedup:                  1.09x
+draft acceptance rate:    90.2%  (74/82 drafted tokens accepted)
+target forward passes:  25  (vs 96 for autoregressive; 71 saved)
+K (draft length):       4
+outputs identical:      True
+================================================================
+
+Greedy decoding: speculative output must equal the target's own greedy
+output token for token. The line above is the measured torch.equal result.

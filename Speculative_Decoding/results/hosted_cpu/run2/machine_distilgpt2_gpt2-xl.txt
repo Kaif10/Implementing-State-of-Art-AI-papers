@@ -1,0 +1,5 @@
+CPU(s):                                  4
+Model name:                              Intel(R) Xeon(R) 6975P-C
+Thread(s) per core:                      2
+               total        used        free      shared  buff/cache   available
+Mem:              15           0          12           0           2          14

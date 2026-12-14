@@ -1,0 +1,11 @@
+device: cpu   draft: distilgpt2   target: gpt2
+[greedy] target: 'The capital of France is the capital of the French Republic, and the capital of the French Republic is the capital of the French'
+[greedy] speculative_generate identical to target argmax decoding: True
+[greedy] speculative_generate_cached identical to target argmax decoding: True
+
+[sampling] TV distance to the target's true distribution, 1000 samples each:
+  speculative (uncached) : 0.3611   <- should match the yardstick
+  speculative (KV-cached): 0.3642   <- should match the yardstick
+  direct target sample   : 0.3854   <- sampling-noise yardstick
+  draft model            : 0.5171   <- a DIFFERENT distribution
+  TV yardstick agreement within tolerance 0.1095

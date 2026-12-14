@@ -1,0 +1,42 @@
+device: cpu  dtype: float32
+loading target: gpt2-xl
+loading draft:  distilgpt2
+
+mode: KV-cached
+warming up...
+running baseline (autoregressive, target only)...
+running speculative decoding...
+
+================================================================
+prompt: 'The future of artificial intelligence is'
+================================================================
+
+--- baseline output ---
+The future of artificial intelligence is bright, but it's not going to be a silver bullet for humanity.
+
+"We're not going to be able to create a robot that can do everything a human can do," said Dr. Andrew Ng, a professor at the University of California, Berkeley, and the founder of Baidu, the Chinese search engine. "We're going to have to find a way to make it smarter."
+
+Ng is one of the world's leading experts on machine
+
+--- speculative output ---
+The future of artificial intelligence is bright, but it's not going to be a silver bullet for humanity.
+
+"We're not going to be able to create a robot that can do everything a human can do," said Dr. Andrew Ng, a professor at the University of California, Berkeley, and the founder of Baidu, the Chinese search engine. "We're going to have to find a way to make it smarter."
+
+Ng is one of the world's leading experts on machine
+
+================================================================
+method                        time (s)       tok/s
+----------------------------------------------------------------
+autoregressive                   22.87        4.20
+speculative                      33.55        2.86
+----------------------------------------------------------------
+speedup:                  0.68x
+draft acceptance rate:    58.2%  (53/91 drafted tokens accepted)
+target forward passes:  43  (vs 96 for autoregressive; 53 saved)
+K (draft length):       4
+outputs identical:      True
+================================================================
+
+Greedy decoding: speculative output must equal the target's own greedy
+output token for token. The line above is the measured torch.equal result.
