@@ -58,6 +58,7 @@ output file behind every number.
 | [s1 budget forcing](S1_Test_Time_Scaling) | GSM8K, n=50, R1-Distill 1.5B, thinking capped at 32 / 64 / 128 / 256 tokens | 20% / 40% / 56% / 68% | Uncapped 72% |
 | [s1 budget forcing](S1_Test_Time_Scaling) | GSM8K, n=300, end of thinking suppressed once with "Wait" | Unforced 78.0% | 77.3% (no gain) |
 | [Speculative decoding](Speculative_Decoding) | GPT-2 pairs, hosted CPU runners, 9 runs | 1.00x | 0.76x to 1.40x by machine; identical greedy output in all 9 |
+| [Speculative decoding](Speculative_Decoding) | GPT-2 pairs, Colab GPU, 3 pairs | 1.00x | 1.09x to 1.29x at the best draft length |
 
 Program of Thoughts shows where the method pays off: on plain GSM8K a strong model
 rarely slips on the arithmetic, so the two are level, but when the same questions
@@ -74,7 +75,9 @@ draft length faster than plain decoding (best 1.07x to 1.40x) and the five on AM
 EPYC runners were slower (best 0.76x to 0.85x). The paper's formula assumes checking
 several drafted tokens costs one target forward; measured here it costs 1.6x to 3.5x,
 and with that measured cost the formula predicts the observed speedup to within
-0.09x. Nothing was run on a GPU, which is where the paper reports 2x to 3x.
+0.09x. On a Colab GPU that cost drops to 1.1x to 1.6x and all three pairs beat plain
+decoding at their best draft length (1.09x to 1.29x), still short of the paper's 2x
+to 3x because these GPT-2 drafts are only 4x to 7x cheaper than their targets.
 
 ## Setup and tests
 

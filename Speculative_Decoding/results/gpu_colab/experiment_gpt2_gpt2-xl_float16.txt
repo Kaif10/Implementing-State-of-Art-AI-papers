@@ -1,0 +1,19 @@
+device: cuda  dtype: float16  threads: 1
+target: gpt2-xl   draft: gpt2
+
+per-forward latency  draft=8.9 ms  target=34.2 ms  ->  c = 0.259
+verification forward over K+1 positions, relative to one single-token forward:
+  K=1: 1.13x  K=2: 1.16x  K=3: 1.24x  K=4: 1.22x  K=6: 1.22x  K=8: 1.16x
+
+baseline median: 3.58s (26.78 tok/s)
+ K  acceptance  tgt fwd   tok/s  speedup  formula (c*(K+1)+1)  with measured verify cost
+ 1       0.725     56.1   25.52    0.95x         1.14x                 1.05x
+ 2       0.707     43.7   28.64    1.07x         1.24x                 1.14x
+ 3       0.718     37.3   29.08    1.09x         1.28x                 1.14x
+ 4       0.751     32.1   28.60    1.07x         1.33x                 1.22x
+ 6       0.723     30.4   26.39    0.99x         1.15x                 1.07x
+ 8       0.717     29.4   23.37    0.87x         1.01x                 0.96x
+The formula assumes constant acceptance and that verifying K+1 positions
+costs one single-token target forward. The last column replaces that
+assumption with the verification cost timed above; what remains between it
+and the measured speedup is sampling, cache bookkeeping and Python overhead.

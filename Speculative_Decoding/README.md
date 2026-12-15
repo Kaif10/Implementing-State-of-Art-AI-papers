@@ -173,11 +173,6 @@ multi-position forward is on that CPU.
 python experiment.py --draft gpt2 --target gpt2-xl --Ks 1 2 3 4 6 8 --max-new-tokens 96 --repeats 10 --output results/hosted_cpu/experiment_gpt2_gpt2-xl.json
 ```
 
-The paper reports 2x to 3x with a draft far smaller than its target on
-accelerators, where verification is close to free. These runs do not test that
-regime: they are GPT-2 checkpoints on shared CPUs, and nothing here was run on
-a GPU.
-
 Files: run 3 is in [`results/hosted_cpu/`](results/hosted_cpu) and runs 1 and 2
 in its `run1/` and `run2/` folders, one JSON per pair with every individual
 timing and a `machine_*.txt` with the runner's CPU. Runs 1 and 2 predate the
@@ -203,6 +198,34 @@ verification cost, prefill, sampling and Python overhead also affect latency.
 The cost ratio is measured by timing single-token cached forwards of the two
 models alternately and taking the minimum of 20 repeats each, so warm-up and
 machine drift do not favour whichever model is timed first.
+
+### On a GPU
+
+The same sweep on a Google Colab GPU (96 new tokens, temperature 0.7, 10
+repeats per setting):
+
+| Pair | dtype | Cost ratio c | Verification cost | Best speedup | Range over K = 1 to 8 |
+|---|---|---|---|---|---|
+| `distilgpt2 -> gpt2-xl` | float16 | 0.137 | 1.17x to 1.58x | 1.29x at K=4 | 1.03x to 1.29x |
+| `distilgpt2 -> gpt2-large` | float16 | 0.181 | 1.17x to 1.28x | 1.24x at K=3 | 1.00x to 1.24x |
+| `gpt2 -> gpt2-xl` | float16 | 0.259 | 1.13x to 1.24x | 1.09x at K=3 | 0.87x to 1.09x |
+| `gpt2 -> gpt2-xl` | float32 | 0.252 | 1.12x to 1.31x | 1.12x at K=2 | 0.90x to 1.12x |
+
+On the GPU, checking several drafted tokens costs 1.1x to 1.6x a single target
+forward instead of the 1.6x to 3.5x measured on CPUs, and every pair has a
+draft length that beats plain decoding. The gain is still well below the
+paper's 2x to 3x. With acceptance between 0.60 and 0.75 and a draft only 4x to
+7x cheaper than its target, the formula itself tops out at 1.3x to 1.5x for
+these pairs, and the prediction using the measured verification cost is within
+0.15x of every measured value. Reaching the paper's figures needs a draft that
+is both much cheaper and accepted more often, which these GPT-2 checkpoints do
+not provide.
+
+These numbers are the printed output of one Colab session, kept in
+[`results/gpu_colab/`](results/gpu_colab). The session disconnected before the
+notebook finished, so the per-run timings, the GPU model name and the GPU
+greedy-output and sampling checks were not saved; the notebook
+(`scripts/gpu_speculative_decoding.ipynb`) requests a T4.
 
 ## Tuning knobs
 
