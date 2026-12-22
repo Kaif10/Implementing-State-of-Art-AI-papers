@@ -1,0 +1,122 @@
+name: Draft distillation
+# Distils a draft model towards a speculative decoding target on hosted CPU
+# runners: sample text from the target (in parallel shards), train the draft on
+# the target's recorded distributions, then compare drafts on held-out prompts.
+# Started by hand; the defaults are a short smoke run.
+on:
+  workflow_dispatch:
+    inputs:
+      target: {description: Target model, default: gpt2-large}
+      student: {description: Draft model to distil, default: distilgpt2}
+      shards: {description: JSON list of data shard numbers, default: '[0]'}
+      prompts_per_shard: {description: Prompts sampled per shard, default: '64'}
+      data_minutes: {description: Time limit per data shard, default: '10'}
+      train_steps: {description: Training steps, default: '20'}
+      train_minutes: {description: Time limit for training, default: '10'}
+      eval_prompts: {description: Held-out prompts in the comparison, default: '4'}
+permissions:
+  contents: read
+env:
+  PYTHONIOENCODING: utf-8
+  TOKENIZERS_PARALLELISM: 'false'
+  HF_HUB_DISABLE_PROGRESS_BARS: '1'
+defaults:
+  run:
+    shell: bash
+    working-directory: Speculative_Decoding
+jobs:
+  data:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(inputs.shards) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install CPU dependencies
+        run: |
+          python -m pip install torch==2.5.1 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install transformers==4.57.1 'datasets>=3,<4'
+      - name: Sample from the target
+        run: >
+          python distill_data.py --target ${{ inputs.target }}
+          --count ${{ inputs.prompts_per_shard }}
+          --offset $(( ${{ matrix.shard }} * ${{ inputs.prompts_per_shard }} ))
+          --seed ${{ matrix.shard }} --max-minutes ${{ inputs.data_minutes }}
+          --output out/shard${{ matrix.shard }}.npz | tee log_shard${{ matrix.shard }}.txt
+      - run: mv log_shard${{ matrix.shard }}.txt out/ && lscpu | grep 'Model name' | tee out/machine_shard${{ matrix.shard }}.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: distill-data-${{ matrix.shard }}
+          path: Speculative_Decoding/out
+  train:
+    needs: data
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        loss: [tv, kl]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install CPU dependencies
+        run: |
+          python -m pip install torch==2.5.1 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install transformers==4.57.1
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: distill-data-*
+          merge-multiple: true
+          path: Speculative_Decoding/data
+      - name: Train the draft
+        run: |
+          lscpu | grep 'Model name'
+          python distill_draft.py --data data/shard*.npz --student ${{ inputs.student }} --loss ${{ matrix.loss }} \
+            --steps ${{ inputs.train_steps }} --max-minutes ${{ inputs.train_minutes }} \
+            --output draft_${{ matrix.loss }} | tee train_${{ matrix.loss }}.txt
+          mv train_${{ matrix.loss }}.txt draft_${{ matrix.loss }}/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: distilled-draft-${{ matrix.loss }}
+          path: Speculative_Decoding/draft_${{ matrix.loss }}
+          retention-days: 14
+  compare:
+    needs: train
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install CPU dependencies
+        run: |
+          python -m pip install torch==2.5.1 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install transformers==4.57.1 'datasets>=3,<4'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: distilled-draft-*
+          path: Speculative_Decoding/drafts
+      - name: Compare drafts on held-out prompts
+        run: |
+          mkdir -p out
+          lscpu | grep 'Model name' | tee out/machine.txt
+          python compare_drafts.py --target ${{ inputs.target }} \
+            --drafts base=${{ inputs.student }} tv=drafts/distilled-draft-tv kl=drafts/distilled-draft-kl \
+            --count ${{ inputs.eval_prompts }} --output out/compare_sampling.json | tee out/compare_sampling.txt
+          python compare_drafts.py --target ${{ inputs.target }} \
+            --drafts base=${{ inputs.student }} tv=drafts/distilled-draft-tv kl=drafts/distilled-draft-kl \
+            --count ${{ inputs.eval_prompts }} --temperature 0 --output out/compare_greedy.json | tee out/compare_greedy.txt
+          for l in tv kl; do cp drafts/distilled-draft-$l/train_log.json out/train_log_$l.json; cp drafts/distilled-draft-$l/train_$l.txt out/; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: distill-compare
+          path: Speculative_Decoding/out

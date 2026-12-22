@@ -19,3 +19,8 @@ logs/
 # Default output files of training and evaluation commands
 SkillOpt_Paper/best_skill.md
 results.jsonl
+
+# Draft distillation outputs
+Speculative_Decoding/distill_data/
+Speculative_Decoding/distilled_draft/
+Speculative_Decoding/compare_drafts.json
