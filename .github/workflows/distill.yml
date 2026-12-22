@@ -13,6 +13,7 @@ on:
       data_minutes: {description: Time limit per data shard, default: '10'}
       train_steps: {description: Training steps, default: '20'}
       train_minutes: {description: Time limit for training, default: '10'}
+      lr: {description: Peak learning rate, default: '5e-5'}
       eval_prompts: {description: Held-out prompts in the comparison, default: '4'}
 permissions:
   contents: read
@@ -79,7 +80,7 @@ jobs:
         run: |
           lscpu | grep 'Model name'
           python distill_draft.py --data data/shard*.npz --student ${{ inputs.student }} --loss ${{ matrix.loss }} \
-            --steps ${{ inputs.train_steps }} --max-minutes ${{ inputs.train_minutes }} \
+            --steps ${{ inputs.train_steps }} --lr ${{ inputs.lr }} --max-minutes ${{ inputs.train_minutes }} \
             --output draft_${{ matrix.loss }} | tee train_${{ matrix.loss }}.txt
           mv train_${{ matrix.loss }}.txt draft_${{ matrix.loss }}/
       - uses: actions/upload-artifact@v4
