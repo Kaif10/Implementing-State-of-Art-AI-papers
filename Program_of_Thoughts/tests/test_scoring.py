@@ -5,7 +5,7 @@ import sys
 
 import pytest
 
-spec = importlib.util.spec_from_file_location("pot_review_scoring", Path(__file__).with_name("program_of_thought.py"))
+spec = importlib.util.spec_from_file_location("pot_review_scoring", Path(__file__).resolve().parents[1] / "program_of_thought.py")
 pot = importlib.util.module_from_spec(spec)
 sys.modules[spec.name] = pot
 spec.loader.exec_module(pot)

@@ -8,16 +8,28 @@ retrieval, and agent coordination. Each project makes its core algorithm explici
 states where it departs from the paper, ships offline tests, and includes a screen
 recording of the real command running.
 
-![Self-RAG trace: retrieval decision, per-passage critique, selected segment](Self-RAG/media/terminal-demo.gif)
+![Speculative decoding: draft and verify, with output identical to the target model](Speculative_Decoding/media/terminal-demo.gif)
 
 ## Start here
 
+The two projects that run open models directly and control the decoding loop, and
+where the measurements say something the papers do not:
+
 - **[Speculative decoding](Speculative_Decoding)**: draft/verify sampling with
-  KV-cache management, a statistical test that the output distribution matches
-  the target model, and a measured cost model.
+  KV-cache management and a statistical test that the output distribution matches
+  the target model. The paper's speedup formula overshoots on every machine tested;
+  timing the verification pass directly and feeding that into the formula predicts
+  the measured speedup to within 0.09x on CPUs and 0.15x on a GPU.
+- **[s1 budget forcing](S1_Test_Time_Scaling)**: suppress a reasoning model's
+  end-of-thinking token and inject "Wait". Capping the thinking budget costs
+  accuracy at every step (20% at 32 tokens up to 72% uncapped), but forcing extra
+  thinking gave no gain over 300 paired GSM8K questions (10 answers fixed, 12
+  broken).
+
+Then, for prompting, retrieval and agent loops over an API:
+
 - **[SkillOpt](SkillOpt_Paper)**: optimize a skill document for a frozen model
-  with bounded edits and validation-gated acceptance. Held-out accuracy goes
-  from 0% to 95% on the bundled task.
+  with bounded edits and validation-gated acceptance.
 - **[Least-to-Most prompting](Least_to_Most_Prompting)**: problem decomposition
   with a length-generalisation sweep against chain of thought.
 - **[Self-RAG](Self-RAG)** and **[IRCoT](IRCOT-multihop)**: retrieval loops with a
@@ -25,21 +37,38 @@ recording of the real command running.
 
 ## Implemented papers
 
+### Decoding and test-time compute (open models, local inference)
+
 | Folder | Paper | What the demo shows |
 |--------|-------|---------------------|
-| [CAMEL_Paper](CAMEL_Paper) | [CAMEL: Communicative Agents for "Mind" Exploration of LLM Society](https://arxiv.org/abs/2303.17760) | Role-playing user and assistant agents, with the termination rule that fired |
-| [Chain_of_Agents](Chain_of_Agents) | [Chain of Agents: LLMs Collaborating on Long-Context Tasks](https://arxiv.org/abs/2406.02818) | Worker agents passing evidence across chunks to a manager |
-| [FLARE-Active_RAG](FLARE-Active_RAG) | [Active Retrieval Augmented Generation (FLARE)](https://arxiv.org/abs/2305.06983) | Retrieval triggered only when token confidence drops below a threshold |
-| [IRCOT-multihop](IRCOT-multihop) | [Interleaving Retrieval with Chain-of-Thought for Multi-Step QA (IRCoT)](https://arxiv.org/abs/2212.10509) | A second-hop document retrieved from the first reasoning step |
+| [Speculative_Decoding](Speculative_Decoding) | [Fast Inference from Transformers via Speculative Decoding](https://arxiv.org/abs/2211.17192) | Identical greedy output with fewer target forward passes |
+| [S1_Test_Time_Scaling](S1_Test_Time_Scaling) | [s1: Simple Test-Time Scaling (budget forcing)](https://arxiv.org/abs/2501.19393) | A reasoning model re-checking its work each time "Wait" is injected |
+
+### Reasoning and prompting
+
+| Folder | Paper | What the demo shows |
+|--------|-------|---------------------|
+| [Self_Consistency_Decoding](Self_Consistency_Decoding) | [Self-Consistency Improves Chain of Thought Reasoning](https://arxiv.org/abs/2203.11171) | Ten sampled reasoning paths outvoting a wrong greedy answer |
 | [Least_to_Most_Prompting](Least_to_Most_Prompting) | [Least-to-Most Prompting Enables Complex Reasoning in LLMs](https://arxiv.org/abs/2205.10625) | Sequential subproblem solving next to a chain-of-thought baseline |
-| [Multiagent_Debate](Multiagent_Debate) | [Improving Factuality and Reasoning through Multiagent Debate](https://arxiv.org/abs/2305.14325) | Three agents disagreeing in round 1 and converging in round 2 |
 | [Program_of_Thoughts](Program_of_Thoughts) | [Program of Thoughts Prompting](https://arxiv.org/abs/2211.12588) | Generated program, isolated execution, graded answer |
 | [Reflexion_Paper](Reflexion_Paper) | [Reflexion: Language Agents with Verbal Reinforcement Learning](https://arxiv.org/abs/2303.11366) | A failed trial, the reflection it produced, and the retry |
-| [S1_Test_Time_Scaling](S1_Test_Time_Scaling) | [s1: Simple Test-Time Scaling (budget forcing)](https://arxiv.org/abs/2501.19393) | A reasoning model re-checking its work each time "Wait" is injected |
-| [Self-RAG](Self-RAG) | [Self-RAG: Learning to Retrieve, Generate, and Critique](https://arxiv.org/abs/2310.11511) | Per-passage relevance, support, and usefulness scores |
-| [Self_Consistency_Decoding](Self_Consistency_Decoding) | [Self-Consistency Improves Chain of Thought Reasoning](https://arxiv.org/abs/2203.11171) | Ten sampled reasoning paths outvoting a wrong greedy answer |
 | [SkillOpt_Paper](SkillOpt_Paper) | [SkillOpt: Executive Strategy for Self-Evolving Agent Skills](https://arxiv.org/abs/2605.23904) | Proposed skill edits accepted or rejected on validation accuracy |
-| [Speculative_Decoding](Speculative_Decoding) | [Fast Inference from Transformers via Speculative Decoding](https://arxiv.org/abs/2211.17192) | Identical greedy output with fewer target forward passes |
+
+### Retrieval
+
+| Folder | Paper | What the demo shows |
+|--------|-------|---------------------|
+| [Self-RAG](Self-RAG) | [Self-RAG: Learning to Retrieve, Generate, and Critique](https://arxiv.org/abs/2310.11511) | Per-passage relevance, support, and usefulness scores |
+| [FLARE-Active_RAG](FLARE-Active_RAG) | [Active Retrieval Augmented Generation (FLARE)](https://arxiv.org/abs/2305.06983) | Retrieval triggered only when token confidence drops below a threshold |
+| [IRCOT-multihop](IRCOT-multihop) | [Interleaving Retrieval with Chain-of-Thought for Multi-Step QA (IRCoT)](https://arxiv.org/abs/2212.10509) | A second-hop document retrieved from the first reasoning step |
+
+### Multi-agent
+
+| Folder | Paper | What the demo shows |
+|--------|-------|---------------------|
+| [Multiagent_Debate](Multiagent_Debate) | [Improving Factuality and Reasoning through Multiagent Debate](https://arxiv.org/abs/2305.14325) | Three agents disagreeing in round 1 and converging in round 2 |
+| [Chain_of_Agents](Chain_of_Agents) | [Chain of Agents: LLMs Collaborating on Long-Context Tasks](https://arxiv.org/abs/2406.02818) | Worker agents passing evidence across chunks to a manager |
+| [CAMEL_Paper](CAMEL_Paper) | [CAMEL: Communicative Agents for "Mind" Exploration of LLM Society](https://arxiv.org/abs/2303.17760) | Role-playing user and assistant agents, with the termination rule that fired |
 
 ## Measured results
 
@@ -49,16 +78,16 @@ output file behind every number.
 
 | Project | Setup | Baseline | Method |
 |---------|-------|----------|--------|
+| [Speculative decoding](Speculative_Decoding) | GPT-2 pairs, hosted CPU runners, 9 runs | 1.00x | 0.76x to 1.40x by machine; identical greedy output in all 9 |
+| [Speculative decoding](Speculative_Decoding) | GPT-2 pairs, Colab GPU, 3 pairs | 1.00x | 1.09x to 1.29x at the best draft length |
+| [s1 budget forcing](S1_Test_Time_Scaling) | GSM8K, n=50, R1-Distill 1.5B, thinking capped at 32 / 64 / 128 / 256 tokens | 20% / 40% / 56% / 68% | Uncapped 72% |
+| [s1 budget forcing](S1_Test_Time_Scaling) | GSM8K, n=300, end of thinking suppressed once with "Wait" | Unforced 78.0% | 77.3% (no gain) |
 | [Least-to-Most](Least_to_Most_Prompting) | Last-letter concatenation, 12 words, n=50, gpt-4o-mini | CoT 32% | Least-to-most 66% |
 | [Least-to-Most](Least_to_Most_Prompting) | Last-letter concatenation, 8 words, n=50 | CoT 70% | Least-to-most 76% |
 | [Self-Consistency](Self_Consistency_Decoding) | GSM8K, n=100, 10 samples, gpt-4o-mini | Greedy CoT 91% | Self-consistency 94% |
 | [SkillOpt](SkillOpt_Paper) | Bundled formatting task, 40 held-out questions, gpt-4o-mini | No skill 0% | Trained skill 95% |
 | [Program of Thoughts](Program_of_Thoughts) | GSM-Hard (large numbers), n=200, gpt-4o-mini | CoT 55.0% | PoT 84.5% |
 | [Program of Thoughts](Program_of_Thoughts) | GSM8K, n=200, gpt-4o-mini | CoT 94.0% | PoT 92.0% |
-| [s1 budget forcing](S1_Test_Time_Scaling) | GSM8K, n=50, R1-Distill 1.5B, thinking capped at 32 / 64 / 128 / 256 tokens | 20% / 40% / 56% / 68% | Uncapped 72% |
-| [s1 budget forcing](S1_Test_Time_Scaling) | GSM8K, n=300, end of thinking suppressed once with "Wait" | Unforced 78.0% | 77.3% (no gain) |
-| [Speculative decoding](Speculative_Decoding) | GPT-2 pairs, hosted CPU runners, 9 runs | 1.00x | 0.76x to 1.40x by machine; identical greedy output in all 9 |
-| [Speculative decoding](Speculative_Decoding) | GPT-2 pairs, Colab GPU, 3 pairs | 1.00x | 1.09x to 1.29x at the best draft length |
 
 Program of Thoughts shows where the method pays off: on plain GSM8K a strong model
 rarely slips on the arithmetic, so the two are level, but when the same questions

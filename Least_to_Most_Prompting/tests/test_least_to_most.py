@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 import pytest
 
-spec = importlib.util.spec_from_file_location("l2m_under_test", Path(__file__).with_name("least_to_most.py"))
+spec = importlib.util.spec_from_file_location("l2m_under_test", Path(__file__).resolve().parents[1] / "least_to_most.py")
 l2m = importlib.util.module_from_spec(spec)
 sys.modules[spec.name] = l2m
 spec.loader.exec_module(l2m)

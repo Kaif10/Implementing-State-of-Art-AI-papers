@@ -115,7 +115,7 @@ Options: `--model` (default `Qwen/Qwen2.5-1.5B-Instruct` for hf, `gpt-4o-mini` f
 ## Files
 
 - `least_to_most.py`: prompts, decomposition, sequential solving, CoT baseline, grading and the CLI
-- `test_least_to_most.py`: offline tests with scripted stand-ins for the model
+- `tests/test_least_to_most.py`: offline tests with scripted stand-ins for the model
 - `requirements.txt`: runtime dependencies for the local backend (the OpenAI backend needs `openai`, plus `datasets` for GSM8K, instead of torch/transformers)
 - `results/last_letter_gpt-4o-mini.jsonl`, `results/gsm8k_gpt-4o-mini.jsonl`: per-example rows of the runs reported above
 
@@ -123,7 +123,7 @@ Options: `--model` (default `Qwen/Qwen2.5-1.5B-Instruct` for hf, `gpt-4o-mini` f
 
 ```bash
 python -m pip install pytest
-python -m pytest test_least_to_most.py -q
+python -m pytest tests -q
 ```
 
 These tests do not import torch, download anything or make API calls. They cover the prefix decomposition, that each subproblem prompt contains the earlier solved ones, parse-miss handling, stop-string cutting, the GSM8K decomposition fallback, per-row output, and a guard against a known GSM8K test question appearing in the few-shot prompts.

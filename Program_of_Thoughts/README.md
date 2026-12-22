@@ -106,8 +106,8 @@ This limits accidents. It is not a sandbox: the program runs as your user and ca
 ## Files
 
 - `program_of_thought.py`: prompts, code extraction, program execution, grading, CoT baseline and the evaluation CLI
-- `test_scoring.py`: offline tests for code extraction, execution and numeric grading
-- `test_pipeline.py`: offline tests for the full pipeline with a fake model
+- `tests/test_scoring.py`: offline tests for code extraction, execution and numeric grading
+- `tests/test_pipeline.py`: offline tests for the full pipeline with a fake model
 - `requirements.txt`: runtime dependencies for the local backend (the OpenAI backend needs only `openai`)
 - `results/`: per-example rows of the two runs reported above
 
@@ -115,7 +115,7 @@ This limits accidents. It is not a sandbox: the program runs as your user and ca
 
 ```bash
 python -m pip install pytest
-python -m pytest test_scoring.py test_pipeline.py -q
+python -m pytest tests -q
 ```
 
 These tests use a scripted fake model and a fake OpenAI client, and make no API calls. They do not import torch or download anything; they do start short-lived Python subprocesses to run fixture programs.

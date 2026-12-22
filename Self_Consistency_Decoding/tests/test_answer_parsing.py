@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-spec = importlib.util.spec_from_file_location("self_consistency_parsing", Path(__file__).with_name("answer_parsing.py"))
+spec = importlib.util.spec_from_file_location("self_consistency_parsing", Path(__file__).resolve().parents[1] / "answer_parsing.py")
 parsing = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(parsing)
 

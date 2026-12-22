@@ -98,8 +98,8 @@ Options: `--model` (default `Qwen/Qwen2.5-1.5B-Instruct` for hf, `gpt-4o-mini` f
 - `answer_parsing.py`: answer extraction, normalization, trimming and majority vote (no model dependencies)
 - `self_consistency.py`: prompt, model wrappers (local and OpenAI), greedy baseline, self-consistency pipeline, CLI and GSM8K eval
 - `self_consistency_decoding.ipynb`: notebook front end for the two modules
-- `test_answer_parsing.py`: offline tests for parsing and voting
-- `test_self_consistency.py`: offline tests for the pipeline, CLI output and eval with a scripted generator
+- `tests/test_answer_parsing.py`: offline tests for parsing and voting
+- `tests/test_self_consistency.py`: offline tests for the pipeline, CLI output and eval with a scripted generator
 - `requirements.txt`: runtime dependencies for the local backend (the OpenAI backend needs `openai` and `datasets` instead of torch/transformers)
 - `results/gsm8k_greedy_vs_sc_gpt-4o-mini.jsonl`: per-example rows of the run reported above
 
@@ -107,7 +107,7 @@ Options: `--model` (default `Qwen/Qwen2.5-1.5B-Instruct` for hf, `gpt-4o-mini` f
 
 ```bash
 python -m pip install pytest
-python -m pytest test_answer_parsing.py test_self_consistency.py -q
+python -m pytest tests -q
 ```
 
 These tests use a scripted generator and a fake OpenAI client in place of the model. They do not import torch, download anything or make API calls.

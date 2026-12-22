@@ -88,7 +88,7 @@ returned no valid operation.
 
 ```bash
 python -m pip install pytest
-python -m pytest -q
+python -m pytest tests -q
 ```
 
 Install `pytest` for the offline logic tests. The local-model integration test

@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
-spec = importlib.util.spec_from_file_location("reflexion_loop_core", Path(__file__).with_name("core.py"))
+spec = importlib.util.spec_from_file_location("reflexion_loop_core", Path(__file__).resolve().parents[1] / "core.py")
 core = importlib.util.module_from_spec(spec)
 sys.modules[spec.name] = core
 spec.loader.exec_module(core)

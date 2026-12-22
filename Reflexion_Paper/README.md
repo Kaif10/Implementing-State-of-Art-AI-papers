@@ -58,15 +58,15 @@ Options: `--task "..."` (your own task), `--max-trials 5`, `--omega 3`, `--model
 ## Files
 
 - `core.py`: actor, evaluator and self-reflection roles, the Reflexion loop, and the demo CLI
-- `test_judge.py`: offline tests for the evaluator's fail-closed parsing
-- `test_reflexion.py`: offline tests for the loop (memory, `omega` window, early exit), the actor format, JSON parsing and the CLI trace
+- `tests/test_judge.py`: offline tests for the evaluator's fail-closed parsing
+- `tests/test_reflexion.py`: offline tests for the loop (memory, `omega` window, early exit), the actor format, JSON parsing and the CLI trace
 - `requirements.txt`: runtime dependency
 
 ## Offline checks
 
 ```bash
 python -m pip install pytest
-python -m pytest test_judge.py test_reflexion.py -q
+python -m pytest tests -q
 ```
 
 These tests use scripted responses and a fake client. They make no API calls and do not need the `openai` package.
