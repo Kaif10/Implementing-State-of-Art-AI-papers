@@ -153,8 +153,9 @@ def main():
             ap.error(f"{path} was sampled at a different temperature")
     torch.manual_seed(args.seed)
     tokens, topk_idx, topk_p = load_shards(args.data)
-    if tokens.shape[0] <= args.heldout:
+    if tokens.shape[0] < 8:
         ap.error("not enough sequences to hold any out")
+    args.heldout = min(args.heldout, tokens.shape[0] // 4)
     held = slice(tokens.shape[0] - args.heldout, None)
     seen = slice(0, tokens.shape[0] - args.heldout)
     student = AutoModelForCausalLM.from_pretrained(args.student)
