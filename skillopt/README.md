@@ -153,11 +153,14 @@ python evaluate.py results/best_skill.md --backend openai --model gpt-4o-mini \
     --seed 0 --train-size 24 --val-size 20 --test-size 40 --eval-size 100
 ```
 
-| Split (exact-match accuracy)             | No skill | Trained skill |
+| Split (exact-match accuracy, 95% Wilson interval) | No skill | Trained skill |
 | ---------------------------------------- | -------- | ------------- |
-| validation, 20 questions (used by the gate) | 0.000 | 0.950         |
-| test, 40 questions (`train.py`)          | 0.000    | 0.950         |
-| fresh evaluation, 100 questions (`evaluate.py`) | 0.000 | 0.980    |
+| validation, 20 questions (used by the gate) | 0.000 [0.00, 0.16] | 0.950 [0.76, 0.99] |
+| test, 40 questions (`train.py`)          | 0.000 [0.00, 0.09] | 0.950 [0.83, 0.99] |
+| fresh evaluation, 100 questions (`evaluate.py`) | 0.000 [0.00, 0.04] | 0.980 [0.93, 0.99] |
+
+The intervals do not overlap on any split. Per-question results were not saved
+for this run, so there is no paired test; the intervals come from the counts.
 
 The trace had 6 steps: 2 accepted, 3 rejected by the validation gate, and 1
 skipped because the batch had no failures. The first proposal ("Always state the

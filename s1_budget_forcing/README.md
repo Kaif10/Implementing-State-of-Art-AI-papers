@@ -107,27 +107,35 @@ tests/              # offline scripted tests
 decoding, float32 on a GitHub-hosted CPU runner. Every setting sees the same
 50 questions, so rows can be compared question by question.
 
-| setting | mean thinking tokens | accuracy | vs no forcing: fixed / broken |
-|---|---|---|---|
-| thinking capped at 32 tokens | 32 | 10/50 = 20% | 1 / 27 |
-| thinking capped at 64 tokens | 64 | 20/50 = 40% | 2 / 18 |
-| thinking capped at 128 tokens | 122 | 28/50 = 56% | 1 / 9 |
-| thinking capped at 256 tokens | 164 | 34/50 = 68% | 0 / 2 |
-| model stops on its own (no forcing) | 168 | 36/50 = 72% | baseline |
-| end of thinking suppressed once (1 "Wait") | 255 | 40/50 = 80% | 5 / 1 |
-| suppressed twice (2 "Wait") | 333 | 38/50 = 76% | 4 / 2 |
-| suppressed four times (4 "Wait"), partial | 1372 | 33/47 = 70% | 3 / 3 |
+| setting | mean thinking tokens | accuracy | vs no forcing: fixed / broken | difference from no forcing | McNemar p |
+|---|---|---|---|---|---|
+| thinking capped at 32 tokens | 32 | 10/50 = 20% [11, 33] | 1 / 27 | -52 points [-66, -36] | < 0.001 |
+| thinking capped at 64 tokens | 64 | 20/50 = 40% [28, 54] | 2 / 18 | -32 points [-48, -16] | < 0.001 |
+| thinking capped at 128 tokens | 122 | 28/50 = 56% [42, 69] | 1 / 9 | -16 points [-28, -4] | 0.02 |
+| thinking capped at 256 tokens | 164 | 34/50 = 68% [54, 79] | 0 / 2 | -4 points [-10, 0] | 0.50 |
+| model stops on its own (no forcing) | 168 | 36/50 = 72% [58, 83] | baseline | | |
+| end of thinking suppressed once (1 "Wait") | 255 | 40/50 = 80% [67, 89] | 5 / 1 | +8 points [0, +18] | 0.22 |
+| suppressed twice (2 "Wait") | 333 | 38/50 = 76% [63, 86] | 4 / 2 | +4 points [-6, +14] | 0.69 |
+| suppressed four times (4 "Wait"), partial | 1372 | 33/47 = 70% [56, 81] | 3 / 3 | 0 points [-11, +11] | 1.00 |
+
+Brackets are 95% intervals: Wilson intervals on each accuracy, and a paired
+bootstrap over questions on each difference. `python scripts/intervals.py`
+(run from the repository root) recomputes them from the per-question files.
 
 - **Shortening works as the paper describes.** Cutting thinking off early
   costs accuracy in step with the budget: 10, 20, 28 and 34 correct out
   of 50 at caps of 32, 64, 128 and 256 tokens, against 36 when the model stops
-  on its own after 168 tokens on average.
+  on its own after 168 tokens on average. The loss is outside the noise at
+  caps of 32, 64 and 128 tokens; at 256 tokens it is 2 questions and cannot
+  be told apart from no cap.
 - **Lengthening does not help this model on this task.** On 50 questions one
   "Wait" looked better (40 against 36 correct), so the two settings were re-run
   on 250 more questions. Over all 300 the unforced run gets 234 right
-  (78.0%) and the one-"Wait" run 232 (77.3%), from 171 and 243 thinking
-  tokens on average. Forcing fixed 10 questions and broke 12 (two-sided sign
-  test p = 0.83): no measurable effect, and the 50-question gap was chance.
+  (78.0%, interval 73 to 82) and the one-"Wait" run 232 (77.3%, interval 72
+  to 82), from 171 and 243 thinking tokens on average. Forcing fixed 10
+  questions and broke 12: a difference of -0.7 points with a 95% interval of
+  -3.7 to +2.3 (exact McNemar p = 0.83). No measurable effect, and the
+  50-question gap was chance.
 - **Forcing harder costs far more compute for the same accuracy.** The
   four-"Wait" row is partial: its job hit the runner's time limit after 47
   questions, on which it fixed 3 and broke 3. In 25 of them the model was

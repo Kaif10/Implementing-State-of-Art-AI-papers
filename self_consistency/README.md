@@ -33,12 +33,12 @@ Instead of trusting one greedy chain-of-thought path, sample several reasoning p
 <!-- RESULTS -->
 GSM8K test, first 100 questions, `gpt-4o-mini`, same questions and prompt for both methods. Self-consistency: m=10 sampled paths, temperature 0.7, seed 0. Greedy: temperature 0. Run on 2026-11-14.
 
-| Method | Correct | Accuracy |
+| Method | Correct | Accuracy (95% Wilson interval) |
 | --- | --- | --- |
-| Greedy chain of thought (1 path) | 91/100 | 91.0% |
-| Self-consistency (m=10, majority vote) | 94/100 | 94.0% |
+| Greedy chain of thought (1 path) | 91/100 | 91.0% [84, 95] |
+| Self-consistency (m=10, majority vote) | 94/100 | 94.0% [88, 97] |
 
-Self-consistency fixed 3 questions that the greedy path got wrong and broke none. The model is close to saturating GSM8K, so the gain is small, and 3 questions out of 100 is within what a rerun could move. 999 of the 1000 sampled paths and all 100 greedy paths had a parsable answer.
+Self-consistency fixed 3 questions that the greedy path got wrong and broke none. That is a difference of +3.0 points with a paired-bootstrap 95% interval of 0 to +7, and an exact McNemar p of 0.25: the direction matches the paper, but this run is too small to separate it from chance. The model is close to saturating GSM8K, so there is little room for a gain. `python scripts/intervals.py` (run from the repository root) recomputes these figures from the per-example file. 999 of the 1000 sampled paths and all 100 greedy paths had a parsable answer.
 
 ```bash
 python self_consistency.py --backend openai --eval gsm8k --limit 100 --num-samples 10 --seed 0 --max-new-tokens 1024 --workers 8 --output results/gsm8k_greedy_vs_sc_gpt-4o-mini.jsonl

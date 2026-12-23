@@ -39,13 +39,15 @@ All runs: `gpt-4o-mini`, greedy (temperature 0), seed 0, same items for both met
 
 Last-letter concatenation, 50 lists per length. Demonstrations have 2-3 words.
 
-| Words in list | Chain of thought | Least-to-most | Difference |
-| --- | --- | --- | --- |
-| 4 | 49/50 = 98% | 49/50 = 98% | 0 points |
-| 8 | 35/50 = 70% | 38/50 = 76% | +6 points |
-| 12 | 16/50 = 32% | 33/50 = 66% | +34 points |
+| Words in list | Chain of thought | Least-to-most | Difference | Only CoT right / only least-to-most right | McNemar p |
+| --- | --- | --- | --- | --- | --- |
+| 4 | 49/50 = 98% [90, 100] | 49/50 = 98% [90, 100] | 0 points [-6, +6] | 1 / 1 | 1.00 |
+| 8 | 35/50 = 70% [56, 81] | 38/50 = 76% [63, 86] | +6 points [-12, +24] | 8 / 11 | 0.65 |
+| 12 | 16/50 = 32% [21, 46] | 33/50 = 66% [52, 78] | +34 points [+14, +54] | 7 / 24 | 0.003 |
 
-Both methods lose accuracy as the lists get longer than the demonstrations; least-to-most loses much less, which is the paper's length-generalization claim. At 8 words the difference is 3 lists out of 50 and should not be read as significant. Every answer was parsable (0 misses for either method).
+Brackets are 95% intervals: Wilson intervals on each accuracy, and a paired bootstrap over questions on each difference. `python scripts/intervals.py` (run from the repository root) recomputes all of them from the per-example files.
+
+Both methods lose accuracy as the lists get longer than the demonstrations; least-to-most loses much less, which is the paper's length-generalization claim. Only the 12-word gap is outside the noise: its interval excludes zero. At 8 words the two methods cannot be told apart (the interval runs from -12 to +24 points), and at 4 words both are at the ceiling. Every answer was parsable (0 misses for either method).
 
 ```bash
 python least_to_most.py --backend openai --task last_letter --n-words 4 8 12 --num-samples 50 --seed 0 --workers 16 --output results/last_letter_gpt-4o-mini.jsonl
@@ -53,9 +55,9 @@ python least_to_most.py --backend openai --task last_letter --n-words 4 8 12 --n
 
 GSM8K test, 100 questions (shuffled with seed 0):
 
-| Chain of thought | Least-to-most | Difference |
-| --- | --- | --- |
-| 90/100 = 90% | 89/100 = 89% | -1 point |
+| Chain of thought | Least-to-most | Difference | Only CoT right / only least-to-most right | McNemar p |
+| --- | --- | --- | --- | --- |
+| 90/100 = 90% [83, 94] | 89/100 = 89% [81, 94] | -1 point [-7, +5] | 5 / 4 | 1.00 |
 
 No gain on GSM8K with this model: the questions need few steps and `gpt-4o-mini` is already near its ceiling with chain of thought. The paper also reports only a small GSM8K improvement. The decomposition produced a parsable list for all 100 questions (0 fallbacks, 3.7 subquestions on average).
 

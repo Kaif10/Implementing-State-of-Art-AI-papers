@@ -18,6 +18,7 @@ CORE = [
     ("ircot", "tests"),
     ("flare", "tests"),
     ("self_rag", "tests"),
+    ("scripts", "tests"),
 ]
 MODELS = [("speculative_decoding", "tests"), ("s1_budget_forcing", "tests")]
 

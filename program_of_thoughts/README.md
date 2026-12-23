@@ -34,14 +34,16 @@ Chain of Thought asks the model to reason and to do the arithmetic in text. Prog
 <!-- RESULTS -->
 `gpt-4o-mini`, greedy (temperature 0), first 200 test questions, the same questions for both methods. Run on 2026-11-14.
 
-| Dataset | Chain of Thought | Program of Thoughts | PoT - CoT |
-| --- | --- | --- | --- |
-| GSM-Hard (one number per question made large) | 110/200 = 55.0% | 169/200 = 84.5% | +29.5 points |
-| GSM8K | 188/200 = 94.0% | 184/200 = 92.0% | -2.0 points |
+| Dataset | Chain of Thought | Program of Thoughts | PoT - CoT | Only CoT right / only PoT right | McNemar p |
+| --- | --- | --- | --- | --- | --- |
+| GSM-Hard (one number per question made large) | 110/200 = 55.0% [48, 62] | 169/200 = 84.5% [79, 89] | +29.5 points [+23.0, +36.0] | 2 / 61 | < 0.001 |
+| GSM8K | 188/200 = 94.0% [90, 97] | 184/200 = 92.0% [87, 95] | -2.0 points [-5.5, +1.5] | 8 / 4 | 0.39 |
+
+Brackets are 95% intervals: Wilson intervals on each accuracy, and a paired bootstrap over questions on each difference. `python scripts/intervals.py` (run from the repository root) recomputes all of them from the per-example files.
 
 GSM-Hard, from the PAL paper, is GSM8K with one number in each question replaced by a large one (for example 4 becomes 4933828), so the reasoning is unchanged and only the arithmetic gets harder. That isolates the claim of the PoT paper: the model does the reasoning, the interpreter does the computation. Chain of thought loses 39 points when the numbers get large; PoT loses 7.5.
 
-On plain GSM8K the two are within 4 questions of each other, because `gpt-4o-mini` rarely makes arithmetic slips on small numbers, so there is little for the interpreter to fix. Every PoT program on GSM-Hard ran (`200 ok`); on GSM8K one raised an error.
+On GSM-Hard the gain is far outside the noise: PoT alone was right on 61 questions and chain of thought alone on 2. On plain GSM8K the two are within 4 questions of each other and the interval on the difference includes zero, so this run shows no difference there, because `gpt-4o-mini` rarely makes arithmetic slips on small numbers, so there is little for the interpreter to fix. Every PoT program on GSM-Hard ran (`200 ok`); on GSM8K one raised an error.
 
 ```bash
 python program_of_thought.py --backend openai --dataset gsm-hard --method both --num-samples 200 --workers 8 --output results/gsm_hard_cot_vs_pot_gpt-4o-mini.jsonl
