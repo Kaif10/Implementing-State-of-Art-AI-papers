@@ -30,11 +30,11 @@ jobs:
       matrix:
         include:
           - name: speculative-decoding
-            dir: Speculative_Decoding
+            dir: speculative_decoding
             warm: python benchmark.py --draft gpt2 --target gpt2-xl --max-new-tokens 4 --K 2 --temperature 0
             run: python benchmark.py --draft gpt2 --target gpt2-xl --max-new-tokens 96 --K 4 --temperature 0 --repeats 3
           - name: s1
-            dir: S1_Test_Time_Scaling
+            dir: s1_budget_forcing
             warm: python demo.py --budgets 0 --max-thinking-tokens 8 --answer-max-tokens 8
             run: python demo.py --budgets 0 1 2 --max-thinking-tokens 2048 --answer-max-tokens 1024
     defaults:

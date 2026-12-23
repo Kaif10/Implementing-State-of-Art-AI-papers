@@ -24,7 +24,7 @@ env:
 defaults:
   run:
     shell: bash
-    working-directory: Speculative_Decoding
+    working-directory: speculative_decoding
 jobs:
   data:
     runs-on: ubuntu-latest
@@ -53,7 +53,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: distill-data-${{ matrix.shard }}
-          path: Speculative_Decoding/out
+          path: speculative_decoding/out
   train:
     needs: data
     runs-on: ubuntu-latest
@@ -75,7 +75,7 @@ jobs:
         with:
           pattern: distill-data-*
           merge-multiple: true
-          path: Speculative_Decoding/data
+          path: speculative_decoding/data
       - name: Train the draft
         run: |
           lscpu | grep 'Model name'
@@ -86,7 +86,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: distilled-draft-${{ matrix.loss }}
-          path: Speculative_Decoding/draft_${{ matrix.loss }}
+          path: speculative_decoding/draft_${{ matrix.loss }}
           retention-days: 14
   compare:
     needs: train
@@ -104,7 +104,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           pattern: distilled-draft-*
-          path: Speculative_Decoding/drafts
+          path: speculative_decoding/drafts
       - name: Compare drafts on held-out prompts
         run: |
           mkdir -p out
@@ -120,4 +120,4 @@ jobs:
         if: always()
         with:
           name: distill-compare
-          path: Speculative_Decoding/out
+          path: speculative_decoding/out

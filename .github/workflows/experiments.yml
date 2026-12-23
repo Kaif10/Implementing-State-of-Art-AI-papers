@@ -28,7 +28,7 @@ jobs:
           - {draft: gpt2, target: gpt2-xl}
     defaults:
       run:
-        working-directory: Speculative_Decoding
+        working-directory: speculative_decoding
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -57,7 +57,7 @@ jobs:
         if: always()
         with:
           name: speculative-${{ matrix.draft }}-${{ matrix.target }}
-          path: Speculative_Decoding/out
+          path: speculative_decoding/out
 
   speculative-distribution-check:
     if: github.event_name == 'workflow_dispatch' || !startsWith(github.ref_name, 'experiments/s1')
@@ -65,7 +65,7 @@ jobs:
     timeout-minutes: 240
     defaults:
       run:
-        working-directory: Speculative_Decoding
+        working-directory: speculative_decoding
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -83,7 +83,7 @@ jobs:
         if: always()
         with:
           name: speculative-distribution-check
-          path: Speculative_Decoding/out
+          path: speculative_decoding/out
 
   s1-scaling:
     if: github.event_name == 'workflow_dispatch' || !startsWith(github.ref_name, 'experiments/spec')
@@ -103,7 +103,7 @@ jobs:
           - {name: waits4, args: '--thinking-caps --waits 4'}
     defaults:
       run:
-        working-directory: S1_Test_Time_Scaling
+        working-directory: s1_budget_forcing
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -126,7 +126,7 @@ jobs:
         if: always()
         with:
           name: s1-${{ matrix.name }}
-          path: S1_Test_Time_Scaling/out
+          path: s1_budget_forcing/out
 
   s1-demo:
     if: github.event_name == 'workflow_dispatch' || !startsWith(github.ref_name, 'experiments/spec')
@@ -134,7 +134,7 @@ jobs:
     timeout-minutes: 120
     defaults:
       run:
-        working-directory: S1_Test_Time_Scaling
+        working-directory: s1_budget_forcing
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -152,4 +152,4 @@ jobs:
         if: always()
         with:
           name: s1-demo
-          path: S1_Test_Time_Scaling/out
+          path: s1_budget_forcing/out

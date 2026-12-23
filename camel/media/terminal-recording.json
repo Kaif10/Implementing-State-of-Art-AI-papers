@@ -1,0 +1,22 @@
+{
+  "project": "camel",
+  "source_commit": "60065ac290348ced8ecfc5c372b0779d7322cd9a",
+  "commands": [
+    [
+      "run.py",
+      "--mode",
+      "code",
+      "--task",
+      "Write a Python function add(a, b) and demonstrate add(2, 3).",
+      "--max-messages",
+      "6"
+    ]
+  ],
+  "backend": "OpenAI / gpt-4o-mini",
+  "capture": "Windows Graphics Capture / terminal window only",
+  "playback": "real time, no reconstructed frames",
+  "fps": 5,
+  "frames": 96,
+  "exit_code": 0,
+  "recorded_at": "2026-11-14T19:23:29.264210+00:00"
+}

@@ -26,20 +26,20 @@ from windows_capture import WindowsCapture
 ROOT = Path(__file__).resolve().parents[1]
 FPS = 5
 OPENAI = "OpenAI / gpt-4o-mini"
-# Speculative_Decoding and S1_Test_Time_Scaling need more memory than a small
+# speculative_decoding and s1_budget_forcing need more memory than a small
 # laptop has; .github/workflows/demo-recordings.yml records those on a runner.
 PROJECTS = {
-    "CAMEL_Paper": {"commands": [["run.py", "--mode", "code", "--task", "Write a Python function add(a, b) and demonstrate add(2, 3).", "--max-messages", "6"]]},
-    "Chain_of_Agents": {"commands": [["run.py", "--input_file", "doc_test.txt", "--task_requirements_file", "req_qa.txt", "--query", "What clearance tier does the agent codenamed Cinder hold?", "--k", "1350", "--debug"]]},
-    "FLARE-Active_RAG": {"commands": [["main.py", "answer", "--data_dir", "data", "--question", "When did the Renaissance period occur and who were its key figures?", "--theta", "0.8", "--trace"]]},
-    "IRCOT-multihop": {"commands": [["main.py", "answer", "--data_dir", "data", "--demos", "demos/demos_M2_seed0.json", "--question", "In which city did the first winner of the Nobel Prize in Physics die?", "--K", "2", "--trace"]]},
-    "Program_of_Thoughts": {"commands": [["program_of_thought.py", "--backend", "openai", "--demo"]]},
-    "Reflexion_Paper": {"commands": [["core.py"]]},
-    "Self_Consistency_Decoding": {"commands": [["self_consistency.py", "--backend", "openai", "--num-samples", "10", "--seed", "0", "--question", "Jim spends 2 hours watching TV and then decides to go to bed and reads for half as long. He does this 3 times a week. How many hours does he spend on TV and reading in 4 weeks?"]]},
-    "Self-RAG": {"commands": [["main.py", "ingest", "--docs", "kb", "--out", "faiss_index"], ["main.py", "ask", "--index", "faiss_index", "--trace", "Which company services require MFA?"]]},
-    "Least_to_Most_Prompting": {"commands": [["least_to_most.py", "--backend", "openai", "--demo", "--n-words", "8", "--seed", "2"]]},
-    "Multiagent_Debate": {"commands": [["run_mad.py", "--task", "gsm8k", "--query", "Alice has 4 brothers and she also has 1 sister. How many sisters does Alice's brother have?", "--agents", "3", "--rounds", "2", "--temperature", "0.7", "--print_agents"]]},
-    "SkillOpt_Paper": {"commands": [["train.py", "--backend", "openai", "--model", "gpt-4o-mini", "--train-size", "12", "--val-size", "8", "--test-size", "10", "--epochs", "1", "--batch-size", "4"]]},
+    "camel": {"commands": [["run.py", "--mode", "code", "--task", "Write a Python function add(a, b) and demonstrate add(2, 3).", "--max-messages", "6"]]},
+    "chain_of_agents": {"commands": [["run.py", "--input_file", "doc_test.txt", "--task_requirements_file", "req_qa.txt", "--query", "What clearance tier does the agent codenamed Cinder hold?", "--k", "1350", "--debug"]]},
+    "flare": {"commands": [["main.py", "answer", "--data_dir", "data", "--question", "When did the Renaissance period occur and who were its key figures?", "--theta", "0.8", "--trace"]]},
+    "ircot": {"commands": [["main.py", "answer", "--data_dir", "data", "--demos", "demos/demos_M2_seed0.json", "--question", "In which city did the first winner of the Nobel Prize in Physics die?", "--K", "2", "--trace"]]},
+    "program_of_thoughts": {"commands": [["program_of_thought.py", "--backend", "openai", "--demo"]]},
+    "reflexion": {"commands": [["core.py"]]},
+    "self_consistency": {"commands": [["self_consistency.py", "--backend", "openai", "--num-samples", "10", "--seed", "0", "--question", "Jim spends 2 hours watching TV and then decides to go to bed and reads for half as long. He does this 3 times a week. How many hours does he spend on TV and reading in 4 weeks?"]]},
+    "self_rag": {"commands": [["main.py", "ingest", "--docs", "kb", "--out", "faiss_index"], ["main.py", "ask", "--index", "faiss_index", "--trace", "Which company services require MFA?"]]},
+    "least_to_most": {"commands": [["least_to_most.py", "--backend", "openai", "--demo", "--n-words", "8", "--seed", "2"]]},
+    "multiagent_debate": {"commands": [["run_mad.py", "--task", "gsm8k", "--query", "Alice has 4 brothers and she also has 1 sister. How many sisters does Alice's brother have?", "--agents", "3", "--rounds", "2", "--temperature", "0.7", "--print_agents"]]},
+    "skillopt": {"commands": [["train.py", "--backend", "openai", "--model", "gpt-4o-mini", "--train-size", "12", "--val-size", "8", "--test-size", "10", "--epochs", "1", "--batch-size", "4"]]},
 
 }
 
@@ -219,7 +219,7 @@ def record(project, credential):
                     commands=commands, backend=backend, capture="Windows Graphics Capture / terminal window only",
                     playback="real time, no reconstructed frames", fps=FPS, frames=count[0], exit_code=result["exit_code"],
                     recorded_at=datetime.now(timezone.utc).isoformat())
-    if project == "Self-RAG":
+    if project == "self_rag":
         metadata["embedding_model"] = "text-embedding-3-large"
         metadata["embedding_dimensions"] = 1024
     (out/"terminal-recording.json").write_text(json.dumps(metadata,indent=2)+"\n",encoding="utf-8")

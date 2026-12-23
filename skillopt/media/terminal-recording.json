@@ -1,0 +1,30 @@
+{
+  "project": "skillopt",
+  "source_commit": "60065ac290348ced8ecfc5c372b0779d7322cd9a",
+  "commands": [
+    [
+      "train.py",
+      "--backend",
+      "openai",
+      "--model",
+      "gpt-4o-mini",
+      "--train-size",
+      "12",
+      "--val-size",
+      "8",
+      "--test-size",
+      "10",
+      "--epochs",
+      "1",
+      "--batch-size",
+      "4"
+    ]
+  ],
+  "backend": "OpenAI / gpt-4o-mini",
+  "capture": "Windows Graphics Capture / terminal window only",
+  "playback": "real time, no reconstructed frames",
+  "fps": 5,
+  "frames": 250,
+  "exit_code": 0,
+  "recorded_at": "2026-11-14T19:27:52.662926+00:00"
+}

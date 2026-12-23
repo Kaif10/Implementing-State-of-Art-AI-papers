@@ -7,19 +7,19 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 CORE = [
-    ("CAMEL_Paper", "tests"),
-    ("Chain_of_Agents", "tests"),
-    ("Multiagent_Debate", "tests"),
-    ("Program_of_Thoughts", "tests"),
-    ("Reflexion_Paper", "tests"),
-    ("SkillOpt_Paper", "tests"),
-    ("Self_Consistency_Decoding", "tests"),
-    ("Least_to_Most_Prompting", "tests"),
-    ("IRCOT-multihop", "tests"),
-    ("FLARE-Active_RAG", "tests"),
-    ("Self-RAG", "tests"),
+    ("camel", "tests"),
+    ("chain_of_agents", "tests"),
+    ("multiagent_debate", "tests"),
+    ("program_of_thoughts", "tests"),
+    ("reflexion", "tests"),
+    ("skillopt", "tests"),
+    ("self_consistency", "tests"),
+    ("least_to_most", "tests"),
+    ("ircot", "tests"),
+    ("flare", "tests"),
+    ("self_rag", "tests"),
 ]
-MODELS = [("Speculative_Decoding", "tests"), ("S1_Test_Time_Scaling", "tests")]
+MODELS = [("speculative_decoding", "tests"), ("s1_budget_forcing", "tests")]
 
 
 def main():
