@@ -1,0 +1,111 @@
+target: gpt2-large  drafts: {'base': 'distilgpt2', 'tv': 'drafts/distilled-draft-tv', 'kl': 'drafts/distilled-draft-kl'}  prompts: 100  K: 4  temperature: 0.7  threads: 2
+prompt 1/100  base: 56/91  tv: 64/88  kl: 63/87
+prompt 2/100  base: 51/92  tv: 64/90  kl: 63/90
+prompt 3/100  base: 56/93  tv: 58/88  kl: 53/89
+prompt 4/100  base: 66/89  tv: 60/89  kl: 64/87
+prompt 5/100  base: 56/90  tv: 51/92  kl: 60/90
+prompt 6/100  base: 61/92  tv: 59/93  kl: 66/87
+prompt 7/100  base: 51/90  tv: 56/92  kl: 60/88
+prompt 8/100  base: 63/90  tv: 58/91  kl: 60/88
+prompt 9/100  base: 54/93  tv: 54/89  kl: 52/94
+prompt 10/100  base: 53/92  tv: 64/88  kl: 52/92
+prompt 11/100  base: 55/90  tv: 67/88  kl: 68/84
+prompt 12/100  base: 59/93  tv: 57/91  kl: 59/91
+prompt 13/100  base: 64/88  tv: 67/86  kl: 60/90
+prompt 14/100  base: 56/91  tv: 50/92  kl: 64/87
+prompt 15/100  base: 57/86  tv: 69/84  kl: 55/92
+prompt 16/100  base: 64/93  tv: 59/93  kl: 60/87
+prompt 17/100  base: 52/94  tv: 62/90  kl: 45/93
+prompt 18/100  base: 54/91  tv: 68/84  kl: 69/89
+prompt 19/100  base: 43/96  tv: 57/90  kl: 60/88
+prompt 20/100  base: 56/88  tv: 58/88  kl: 56/89
+prompt 21/100  base: 53/96  tv: 53/92  kl: 61/91
+prompt 22/100  base: 58/89  tv: 55/91  kl: 57/89
+prompt 23/100  base: 55/92  tv: 65/87  kl: 53/94
+prompt 24/100  base: 53/91  tv: 63/89  kl: 66/90
+prompt 25/100  base: 58/91  tv: 58/87  kl: 56/89
+prompt 26/100  base: 60/88  tv: 62/90  kl: 60/89
+prompt 27/100  base: 55/93  tv: 50/94  kl: 51/93
+prompt 28/100  base: 62/90  tv: 65/91  kl: 61/94
+prompt 29/100  base: 54/92  tv: 63/89  kl: 62/90
+prompt 30/100  base: 64/87  tv: 62/87  kl: 55/95
+prompt 31/100  base: 56/93  tv: 59/88  kl: 52/92
+prompt 32/100  base: 60/90  tv: 63/89  kl: 61/90
+prompt 33/100  base: 56/93  tv: 56/90  kl: 62/90
+prompt 34/100  base: 56/91  tv: 49/95  kl: 66/87
+prompt 35/100  base: 54/91  tv: 57/92  kl: 60/89
+prompt 36/100  base: 56/89  tv: 59/92  kl: 55/92
+prompt 37/100  base: 57/90  tv: 59/94  kl: 57/91
+prompt 38/100  base: 60/93  tv: 59/92  kl: 50/90
+prompt 39/100  base: 54/93  tv: 59/90  kl: 57/88
+prompt 40/100  base: 58/91  tv: 60/91  kl: 62/88
+prompt 41/100  base: 52/93  tv: 60/89  kl: 56/90
+prompt 42/100  base: 60/92  tv: 55/90  kl: 61/91
+prompt 43/100  base: 57/89  tv: 52/94  kl: 61/89
+prompt 44/100  base: 56/93  tv: 64/87  kl: 53/94
+prompt 45/100  base: 58/91  tv: 58/95  kl: 62/89
+prompt 46/100  base: 53/92  tv: 71/87  kl: 57/90
+prompt 47/100  base: 61/88  tv: 58/87  kl: 52/87
+prompt 48/100  base: 57/91  tv: 66/87  kl: 63/88
+prompt 49/100  base: 53/94  tv: 60/91  kl: 49/91
+prompt 50/100  base: 55/91  tv: 52/89  kl: 58/90
+prompt 51/100  base: 54/95  tv: 55/94  kl: 59/91
+prompt 52/100  base: 49/91  tv: 64/88  kl: 58/90
+prompt 53/100  base: 50/92  tv: 58/88  kl: 60/88
+prompt 54/100  base: 54/91  tv: 57/93  kl: 56/93
+prompt 55/100  base: 63/89  tv: 61/88  kl: 61/86
+prompt 56/100  base: 45/96  tv: 54/89  kl: 50/89
+prompt 57/100  base: 60/89  tv: 55/87  kl: 61/90
+prompt 58/100  base: 63/86  tv: 53/93  kl: 60/89
+prompt 59/100  base: 60/91  tv: 55/88  kl: 57/88
+prompt 60/100  base: 57/92  tv: 69/83  kl: 72/86
+prompt 61/100  base: 52/89  tv: 57/90  kl: 60/91
+prompt 62/100  base: 53/91  tv: 50/90  kl: 56/89
+prompt 63/100  base: 53/91  tv: 62/90  kl: 54/92
+prompt 64/100  base: 57/91  tv: 62/86  kl: 53/92
+prompt 65/100  base: 61/90  tv: 63/86  kl: 64/88
+prompt 66/100  base: 54/92  tv: 62/86  kl: 62/87
+prompt 67/100  base: 53/91  tv: 61/89  kl: 61/89
+prompt 68/100  base: 57/90  tv: 74/85  kl: 58/92
+prompt 69/100  base: 52/90  tv: 56/88  kl: 52/91
+prompt 70/100  base: 54/89  tv: 54/89  kl: 54/92
+prompt 71/100  base: 54/91  tv: 67/92  kl: 56/87
+prompt 72/100  base: 55/91  tv: 59/91  kl: 56/88
+prompt 73/100  base: 58/89  tv: 62/93  kl: 63/88
+prompt 74/100  base: 61/90  tv: 53/93  kl: 57/90
+prompt 75/100  base: 49/95  tv: 56/90  kl: 55/92
+prompt 76/100  base: 57/94  tv: 63/89  kl: 59/91
+prompt 77/100  base: 61/85  tv: 58/88  kl: 55/91
+prompt 78/100  base: 59/94  tv: 61/92  kl: 54/88
+prompt 79/100  base: 52/92  tv: 66/91  kl: 57/91
+prompt 80/100  base: 59/90  tv: 64/87  kl: 56/90
+prompt 81/100  base: 60/88  tv: 63/90  kl: 56/91
+prompt 82/100  base: 61/91  tv: 51/93  kl: 59/89
+prompt 83/100  base: 60/92  tv: 56/93  kl: 53/92
+prompt 84/100  base: 54/93  tv: 53/92  kl: 51/91
+prompt 85/100  base: 57/91  tv: 68/86  kl: 66/91
+prompt 86/100  base: 59/89  tv: 66/86  kl: 59/91
+prompt 87/100  base: 56/95  tv: 54/93  kl: 56/91
+prompt 88/100  base: 67/93  tv: 63/88  kl: 66/87
+prompt 89/100  base: 66/89  tv: 58/92  kl: 56/86
+prompt 90/100  base: 51/96  tv: 58/90  kl: 58/92
+prompt 91/100  base: 62/89  tv: 66/87  kl: 68/85
+prompt 92/100  base: 49/96  tv: 54/91  kl: 56/91
+prompt 93/100  base: 64/87  tv: 56/92  kl: 58/93
+prompt 94/100  base: 59/86  tv: 62/89  kl: 56/89
+prompt 95/100  base: 61/93  tv: 62/90  kl: 61/89
+prompt 96/100  base: 61/87  tv: 59/87  kl: 55/92
+prompt 97/100  base: 58/88  tv: 53/93  kl: 50/90
+prompt 98/100  base: 50/93  tv: 72/81  kl: 72/81
+prompt 99/100  base: 61/89  tv: 57/91  kl: 61/94
+prompt 100/100  base: 58/91  tv: 60/91  kl: 50/91
+
+draft        acceptance             tokens / target fwd    speedup
+base         0.623 [0.611, 0.634]   2.374 [2.323, 2.426]   0.91x [0.89, 0.93]
+tv           0.665 [0.651, 0.679]   2.551 [2.484, 2.619]   0.97x [0.94, 0.99]
+kl           0.649 [0.637, 0.663]   2.472 [2.418, 2.535]   0.94x [0.92, 0.96]
+tv minus base, acceptance: +0.042 [+0.025, +0.061]
+tv minus base, speedup: +0.061 [+0.032, +0.092]
+kl minus base, acceptance: +0.026 [+0.012, +0.043]
+kl minus base, speedup: +0.031 [+0.007, +0.058]
+per-prompt results saved to out/compare_sampling.json

@@ -19,7 +19,10 @@ where the measurements say something the papers do not:
   KV-cache management and a statistical test that the output distribution matches
   the target model. The paper's speedup formula overshoots on every machine tested;
   timing the verification pass directly and feeding that into the formula predicts
-  the measured speedup to within 0.09x on CPUs and 0.15x on a GPU.
+  the measured speedup to within 0.09x on CPUs and 0.15x on a GPU. The draft
+  model is then fine-tuned to match the target's distributions: acceptance on
+  100 held-out prompts rises from 0.623 to 0.665 when sampling (paired
+  difference +0.042, 95% interval +0.025 to +0.061), with output unchanged.
 - **[s1 budget forcing](S1_Test_Time_Scaling)**: suppress a reasoning model's
   end-of-thinking token and inject "Wait". Capping the thinking budget costs
   accuracy at every step (20% at 32 tokens up to 72% uncapped), but forcing extra
@@ -80,6 +83,8 @@ output file behind every number.
 |---------|-------|----------|--------|
 | [Speculative decoding](Speculative_Decoding) | GPT-2 pairs, hosted CPU runners, 9 runs | 1.00x | 0.76x to 1.40x by machine; identical greedy output in all 9 |
 | [Speculative decoding](Speculative_Decoding) | GPT-2 pairs, Colab GPU, 3 pairs | 1.00x | 1.09x to 1.29x at the best draft length |
+| [Speculative decoding](Speculative_Decoding) | Draft fine-tuned on the target's distributions, 100 held-out prompts, sampling | Acceptance 0.623, 0.91x | Acceptance 0.665, 0.97x (+0.042 [+0.025, +0.061]) |
+| [Speculative decoding](Speculative_Decoding) | Same drafts, greedy decoding | Acceptance 0.749, 1.10x | Acceptance 0.792, 1.19x (+0.043 [+0.035, +0.050]) |
 | [s1 budget forcing](S1_Test_Time_Scaling) | GSM8K, n=50, R1-Distill 1.5B, thinking capped at 32 / 64 / 128 / 256 tokens | 20% / 40% / 56% / 68% | Uncapped 72% |
 | [s1 budget forcing](S1_Test_Time_Scaling) | GSM8K, n=300, end of thinking suppressed once with "Wait" | Unforced 78.0% | 77.3% (no gain) |
 | [Least-to-Most](Least_to_Most_Prompting) | Last-letter concatenation, 12 words, n=50, gpt-4o-mini | CoT 32% | Least-to-most 66% |

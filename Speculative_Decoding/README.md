@@ -51,6 +51,9 @@ tokens are distributed **exactly** as if sampled from the target model alone
 | `benchmark.py` | Runs baseline vs. speculative on the same prompt; reports latency, tok/s, speedup, and acceptance rate. KV-cached by default (`--no-cache` for the O(n²) reference). |
 | `experiment.py` | K-sweep: measures acceptance rate, the cost ratio c, and wall-clock speedup, and compares the measured speedup with the **paper's closed-form speedup formula**. Saves every timing as JSON. |
 | `verify_lossless.py` | Correctness on real checkpoints: greedy output is identical to the target; first-token sampling matches the target distribution (total-variation distance), uncached and KV-cached. |
+| `distill_data.py` | Samples text from the target and records its next-token distribution at every position (top 64 probabilities plus a rest bucket). |
+| `distill_draft.py` | Fine-tunes the draft on those distributions with a total-variation or KL loss, tracking estimated acceptance on held-out sequences. |
+| `compare_drafts.py` | Runs speculative decoding with several drafts on the same held-out prompts and reports acceptance and speedup with bootstrap intervals and paired differences. |
 | `tests/` | Offline tests on toy models: greedy equivalence, cache cropping, and the multi-token joint distribution against the exact target distribution. |
 | `results/` | Raw output of the runs reported below. |
 
@@ -226,6 +229,98 @@ These numbers are the printed output of one Colab session, kept in
 notebook finished, so the per-run timings, the GPU model name and the GPU
 greedy-output and sampling checks were not saved; the notebook
 (`scripts/gpu_speculative_decoding.ipynb`) requests a T4.
+
+## Distilling the draft
+
+The cost model above says what limits the speedup for these pairs: the draft's
+tokens are accepted only 60% to 75% of the time. The expected acceptance of a
+drafted token is `1 - TV(p, q)`, the overlap between the target's distribution
+`p` and the draft's `q`, so the draft can be trained for it directly. This
+follows the idea of [DistillSpec](https://arxiv.org/abs/2310.08461): fine-tune
+the draft to match the target's next-token distributions, then measure
+acceptance again in the unchanged decoder.
+
+What was run, all on GitHub's hosted CPU runners:
+
+1. `distill_data.py` samples continuations of WikiText-103 training prompts
+   from `gpt2-large` at temperature 0.7 and stores, for every position, the
+   target's top 64 probabilities plus one bucket for the remaining mass (the
+   top 64 hold 97% of it on average). Eight runners for 150 minutes each
+   produced 21,776 sequences of 128 tokens; 64 were held out.
+2. `distill_draft.py` fine-tunes `distilgpt2` on those distributions for 4,000
+   steps (batch 8, learning rate 1e-4, AdamW), once minimising total variation
+   and once minimising KL(p || q).
+3. `compare_drafts.py` runs speculative decoding against `gpt2-large` with the
+   original draft and both trained drafts on 100 WikiText-103 test prompts
+   (16 prompt tokens, 96 new tokens, K=4), from the same seed per prompt, and
+   reports bootstrap 95% intervals and paired differences.
+
+Training, measured on the 64 held-out sequences (bucketed `1 - TV`, an upper
+estimate of acceptance):
+
+| Loss | Steps | Minutes | Before | After |
+|---|---|---|---|---|
+| Total variation | 4,000 | 214 | 0.645 | 0.684 |
+| KL(p \|\| q) | 4,000 | 240 | 0.645 | 0.671 |
+
+Sampling at temperature 0.7, the setting the drafts were trained for:
+
+| Draft | Acceptance | Tokens per target forward | Speedup vs plain decoding | Acceptance vs original | Speedup vs original |
+|---|---|---|---|---|---|
+| Original `distilgpt2` | 0.623 [0.611, 0.634] | 2.37 [2.32, 2.43] | 0.91x [0.89, 0.93] | | |
+| Trained on total variation | 0.665 [0.651, 0.679] | 2.55 [2.48, 2.62] | 0.97x [0.94, 0.99] | +0.042 [+0.025, +0.061] | +0.06 [+0.03, +0.09] |
+| Trained on KL | 0.649 [0.637, 0.663] | 2.47 [2.42, 2.53] | 0.94x [0.92, 0.96] | +0.026 [+0.012, +0.043] | +0.03 [+0.01, +0.06] |
+
+Greedy decoding (temperature 0) with the same three drafts:
+
+| Draft | Acceptance | Tokens per target forward | Speedup vs plain decoding | Acceptance vs original | Speedup vs original |
+|---|---|---|---|---|---|
+| Original `distilgpt2` | 0.749 [0.729, 0.770] | 2.91 [2.80, 3.02] | 1.10x [1.06, 1.15] | | |
+| Trained on total variation | 0.792 [0.772, 0.813] | 3.15 [3.04, 3.29] | 1.19x [1.15, 1.24] | +0.043 [+0.035, +0.050] | +0.09 [+0.07, +0.10] |
+| Trained on KL | 0.790 [0.771, 0.810] | 3.15 [3.04, 3.28] | 1.19x [1.14, 1.23] | +0.041 [+0.032, +0.050] | +0.08 [+0.06, +0.10] |
+
+What this shows:
+
+- **Training the draft raises acceptance, and the interval excludes zero** for
+  both losses in both settings. The total-variation draft gains 4.2 points
+  when sampling and 4.3 when greedy, and beats the original draft on 64 of 100
+  prompts when sampling and 85 of 100 when greedy.
+- **The held-out estimate carried over to the decoder.** Training moved
+  bucketed `1 - TV` by +0.039; measured acceptance moved by +0.042.
+- **Total variation is the better loss for sampling** (+0.042 against +0.026
+  for KL), which is the quantity acceptance depends on. Under greedy decoding
+  the two are level.
+- **The output is unchanged.** Greedy output was identical to the target's for
+  every prompt and every draft, so the trained draft changes speed only.
+- **The speedup moves with it but stays small.** Greedy decoding goes from
+  1.10x to 1.19x. Sampling goes from 0.91x to 0.97x, which is still slower
+  than plain decoding on this runner (Intel Xeon Platinum 8573C): the draft is
+  the same size as before, so the verification cost measured above is
+  untouched, and four points of acceptance do not cover it.
+
+Differences from DistillSpec, and limits of this run:
+
+- The training text is sampled from the target. The paper's main
+  recommendation is to sample it from the draft instead; that variant is not
+  run here.
+- The target's distribution is stored as its top 64 probabilities plus a rest
+  bucket, not the full vocabulary.
+- One training run per loss, one target/draft pair, one comparison machine,
+  and a budget of 4,000 CPU steps. The acceptance curve was flattening by the
+  end (0.682 at step 3,000, 0.684 at step 4,000) under a learning rate that
+  decays to zero, so this does not say what a longer or larger run would
+  reach. The paper reports 10% to 45% speedups over standard speculative
+  decoding; this run measured 6% (sampling) and 8% (greedy).
+
+The training logs, per-prompt results and summaries are in
+[`results/distill/`](results/distill). To reproduce, dispatch
+`.github/workflows/distill.yml`, or run the three scripts in order:
+
+```bash
+python distill_data.py --target gpt2-large --count 512 --output distill_data/shard0.npz
+python distill_draft.py --data distill_data/shard0.npz --student distilgpt2 --loss tv --output distilled_draft
+python compare_drafts.py --target gpt2-large --drafts base=distilgpt2 tv=distilled_draft --count 50
+```
 
 ## Tuning knobs
 
