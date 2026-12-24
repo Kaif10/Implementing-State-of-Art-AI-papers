@@ -8,6 +8,8 @@ on:
     inputs:
       target: {description: Target model, default: gpt2-large}
       student: {description: Draft model to distil, default: distilgpt2}
+      sample_from: {description: 'Model the training text is sampled from (target or draft)', default: target}
+      baseline_run: {description: 'Run id whose tv draft joins the comparison (optional)', default: ''}
       shards: {description: JSON list of data shard numbers, default: '[0]'}
       prompts_per_shard: {description: Prompts sampled per shard, default: '64'}
       data_minutes: {description: Time limit per data shard, default: '10'}
@@ -17,6 +19,7 @@ on:
       eval_prompts: {description: Held-out prompts in the comparison, default: '4'}
 permissions:
   contents: read
+  actions: read
 env:
   PYTHONIOENCODING: utf-8
   TOKENIZERS_PARALLELISM: 'false'
@@ -45,6 +48,7 @@ jobs:
       - name: Sample from the target
         run: >
           python distill_data.py --target ${{ inputs.target }}
+          ${{ inputs.sample_from == 'draft' && format('--sample-from {0}', inputs.student) || '' }}
           --count ${{ inputs.prompts_per_shard }}
           --offset $(( ${{ matrix.shard }} * ${{ inputs.prompts_per_shard }} ))
           --seed ${{ matrix.shard }} --max-minutes ${{ inputs.data_minutes }}
@@ -105,15 +109,23 @@ jobs:
         with:
           pattern: distilled-draft-*
           path: speculative_decoding/drafts
+      - uses: actions/download-artifact@v4
+        if: inputs.baseline_run != ''
+        with:
+          name: distilled-draft-tv
+          run-id: ${{ inputs.baseline_run }}
+          github-token: ${{ github.token }}
+          path: speculative_decoding/earlier_tv
       - name: Compare drafts on held-out prompts
         run: |
           mkdir -p out
+          EXTRA=""; if [ -d earlier_tv ]; then EXTRA="earlier_tv=earlier_tv"; fi
           lscpu | grep 'Model name' | tee out/machine.txt
           python compare_drafts.py --target ${{ inputs.target }} \
-            --drafts base=${{ inputs.student }} tv=drafts/distilled-draft-tv kl=drafts/distilled-draft-kl \
+            --drafts base=${{ inputs.student }} tv=drafts/distilled-draft-tv kl=drafts/distilled-draft-kl $EXTRA \
             --count ${{ inputs.eval_prompts }} --output out/compare_sampling.json | tee out/compare_sampling.txt
           python compare_drafts.py --target ${{ inputs.target }} \
-            --drafts base=${{ inputs.student }} tv=drafts/distilled-draft-tv kl=drafts/distilled-draft-kl \
+            --drafts base=${{ inputs.student }} tv=drafts/distilled-draft-tv kl=drafts/distilled-draft-kl $EXTRA \
             --count ${{ inputs.eval_prompts }} --temperature 0 --output out/compare_greedy.json | tee out/compare_greedy.txt
           for l in tv kl; do cp drafts/distilled-draft-$l/train_log.json out/train_log_$l.json; cp drafts/distilled-draft-$l/train_$l.txt out/; done
       - uses: actions/upload-artifact@v4

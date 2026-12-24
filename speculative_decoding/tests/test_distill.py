@@ -176,3 +176,34 @@ def test_prompts_are_cut_to_a_fixed_length_and_short_ones_dropped():
             return type("E", (), {"input_ids": [ord(c) % VOCAB for c in text]})()
     ids = dd.encode_prompts(Tok(), ["abcdefgh", "abc", "zyxwvuts"], 5)
     assert ids.shape == (2, 5)
+
+
+def test_draft_sampled_data_is_scored_by_the_target_not_the_draft():
+    target, draft = tiny(0), tiny(1)
+    torch.manual_seed(0)
+    prompts = torch.randint(0, VOCAB, (16, 4))
+    tokens, topk_p, topk_idx, _ = dd.generate_dataset(target, prompts, 8, 0.7, 10, batch_size=8,
+                                                      log=lambda *_: None, draft=draft)
+    assert tokens.shape == (16, 12) and topk_p.shape == (16, 11, 10) == topk_idx.shape
+    assert (tokens[:, :4] == prompts).all()
+    with torch.no_grad():
+        from_target = torch.softmax(target(tokens[:, :-1]).logits / 0.7, dim=-1)
+        from_draft = torch.softmax(draft(tokens[:, :-1]).logits / 0.7, dim=-1)
+    assert torch.allclose(topk_p, torch.topk(from_target, 10, dim=-1).values, atol=1e-4)
+    assert not torch.allclose(topk_p, torch.topk(from_draft, 10, dim=-1).values, atol=1e-4)
+
+
+def test_draft_sampled_text_follows_the_draft():
+    # A draft that always puts nearly all its mass on token 7 must produce
+    # continuations made of token 7, whatever the target prefers.
+    target = tiny(0)
+
+    class Fixed(torch.nn.Module):
+        def forward(self, ids, past_key_values=None, use_cache=False):
+            logits = torch.full((ids.shape[0], ids.shape[1], VOCAB), -1e4)
+            logits[..., 7] = 0.0
+            return type("Out", (), {"logits": logits, "past_key_values": None})()
+
+    prompts = torch.randint(0, VOCAB, (4, 4))
+    tokens, _, _ = dd.sample_batch_from_draft(target, Fixed(), prompts, 6, 0.7, 10)
+    assert (tokens[:, 4:] == 7).all()
