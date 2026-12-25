@@ -23,6 +23,8 @@ where the measurements say something the papers do not:
   model is then fine-tuned to match the target's distributions: acceptance on
   100 held-out prompts rises from 0.623 to 0.665 when sampling (paired
   difference +0.042, 95% interval +0.025 to +0.061), with output unchanged.
+  Training on text sampled from the draft, as the DistillSpec paper recommends,
+  did no better (+0.034).
 - **[s1 budget forcing](s1_budget_forcing)**: suppress a reasoning model's
   end-of-thinking token and inject "Wait". Capping the thinking budget costs
   accuracy at every step (20% at 32 tokens up to 72% uncapped), but forcing extra

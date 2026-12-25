@@ -1,0 +1,115 @@
+target: gpt2-large  drafts: {'base': 'distilgpt2', 'tv': 'drafts/distilled-draft-tv', 'kl': 'drafts/distilled-draft-kl', 'earlier_tv': 'earlier_tv'}  prompts: 100  K: 4  temperature: 0.0  threads: 2
+prompt 1/100  base: 68/88  tv: 69/85  kl: 74/80  earlier_tv: 71/84
+prompt 2/100  base: 57/86  tv: 58/88  kl: 64/85  earlier_tv: 61/85
+prompt 3/100  base: 71/88  tv: 69/85  kl: 71/85  earlier_tv: 70/83
+prompt 4/100  base: 72/80  tv: 76/80  kl: 75/81  earlier_tv: 75/80
+prompt 5/100  base: 56/87  tv: 61/85  kl: 60/87  earlier_tv: 61/86
+prompt 6/100  base: 60/88  tv: 65/88  kl: 60/88  earlier_tv: 61/87
+prompt 7/100  base: 62/91  tv: 72/84  kl: 71/85  earlier_tv: 71/85
+prompt 8/100  base: 76/84  tv: 78/82  kl: 78/82  earlier_tv: 74/80
+prompt 9/100  base: 52/92  tv: 50/92  kl: 51/92  earlier_tv: 52/94
+prompt 10/100  base: 59/88  tv: 63/88  kl: 63/88  earlier_tv: 61/84
+prompt 11/100  base: 71/81  tv: 76/78  kl: 76/78  earlier_tv: 76/78
+prompt 12/100  base: 69/86  tv: 70/85  kl: 69/85  earlier_tv: 70/85
+prompt 13/100  base: 68/89  tv: 70/84  kl: 71/84  earlier_tv: 73/82
+prompt 14/100  base: 74/85  tv: 69/84  kl: 71/87  earlier_tv: 69/84
+prompt 15/100  base: 63/84  tv: 71/86  kl: 72/85  earlier_tv: 69/84
+prompt 16/100  base: 66/86  tv: 66/86  kl: 67/86  earlier_tv: 65/86
+prompt 17/100  base: 61/89  tv: 59/89  kl: 62/88  earlier_tv: 61/88
+prompt 18/100  base: 63/93  tv: 64/90  kl: 63/91  earlier_tv: 62/90
+prompt 19/100  base: 64/90  tv: 65/89  kl: 66/89  earlier_tv: 66/90
+prompt 20/100  base: 72/86  tv: 76/83  kl: 73/85  earlier_tv: 76/83
+prompt 21/100  base: 59/92  tv: 61/90  kl: 66/89  earlier_tv: 67/87
+prompt 22/100  base: 67/81  tv: 69/82  kl: 69/81  earlier_tv: 70/81
+prompt 23/100  base: 66/90  tv: 62/87  kl: 65/84  earlier_tv: 65/85
+prompt 24/100  base: 62/86  tv: 65/86  kl: 65/86  earlier_tv: 64/86
+prompt 25/100  base: 75/81  tv: 77/79  kl: 77/79  earlier_tv: 78/80
+prompt 26/100  base: 67/83  tv: 72/81  kl: 73/84  earlier_tv: 70/82
+prompt 27/100  base: 69/89  tv: 72/85  kl: 72/84  earlier_tv: 73/85
+prompt 28/100  base: 66/85  tv: 68/84  kl: 69/84  earlier_tv: 69/84
+prompt 29/100  base: 57/88  tv: 60/89  kl: 60/87  earlier_tv: 57/89
+prompt 30/100  base: 64/86  tv: 65/85  kl: 63/87  earlier_tv: 63/88
+prompt 31/100  base: 66/89  tv: 68/88  kl: 65/84  earlier_tv: 67/87
+prompt 32/100  base: 56/92  tv: 56/88  kl: 54/90  earlier_tv: 57/91
+prompt 33/100  base: 58/94  tv: 61/90  kl: 62/90  earlier_tv: 63/92
+prompt 34/100  base: 75/84  tv: 76/82  kl: 76/84  earlier_tv: 75/83
+prompt 35/100  base: 72/82  tv: 73/81  kl: 72/81  earlier_tv: 72/81
+prompt 36/100  base: 70/85  tv: 72/86  kl: 68/85  earlier_tv: 71/85
+prompt 37/100  base: 63/88  tv: 65/90  kl: 64/89  earlier_tv: 66/88
+prompt 38/100  base: 61/88  tv: 68/85  kl: 71/86  earlier_tv: 70/85
+prompt 39/100  base: 55/91  tv: 60/91  kl: 56/90  earlier_tv: 59/91
+prompt 40/100  base: 63/92  tv: 60/93  kl: 62/93  earlier_tv: 67/91
+prompt 41/100  base: 67/84  tv: 66/86  kl: 67/84  earlier_tv: 67/86
+prompt 42/100  base: 73/79  tv: 73/81  kl: 74/80  earlier_tv: 77/82
+prompt 43/100  base: 52/89  tv: 55/87  kl: 55/88  earlier_tv: 56/88
+prompt 44/100  base: 65/88  tv: 63/85  kl: 64/87  earlier_tv: 64/86
+prompt 45/100  base: 67/86  tv: 73/83  kl: 68/82  earlier_tv: 72/83
+prompt 46/100  base: 71/87  tv: 72/83  kl: 72/86  earlier_tv: 72/85
+prompt 47/100  base: 75/83  tv: 76/83  kl: 76/82  earlier_tv: 75/82
+prompt 48/100  base: 66/81  tv: 67/81  kl: 68/81  earlier_tv: 70/82
+prompt 49/100  base: 74/84  tv: 69/81  kl: 69/82  earlier_tv: 70/82
+prompt 50/100  base: 57/93  tv: 59/90  kl: 54/89  earlier_tv: 60/90
+prompt 51/100  base: 76/79  tv: 77/81  kl: 77/81  earlier_tv: 77/81
+prompt 52/100  base: 55/89  tv: 61/86  kl: 60/88  earlier_tv: 59/87
+prompt 53/100  base: 69/84  tv: 72/85  kl: 73/82  earlier_tv: 72/82
+prompt 54/100  base: 59/91  tv: 57/89  kl: 56/90  earlier_tv: 64/87
+prompt 55/100  base: 73/86  tv: 74/83  kl: 74/83  earlier_tv: 72/83
+prompt 56/100  base: 67/88  tv: 65/84  kl: 70/84  earlier_tv: 68/83
+prompt 57/100  base: 61/86  tv: 68/86  kl: 67/86  earlier_tv: 65/87
+prompt 58/100  base: 62/90  tv: 66/88  kl: 68/88  earlier_tv: 72/87
+prompt 59/100  base: 52/90  tv: 59/88  kl: 59/88  earlier_tv: 59/86
+prompt 60/100  base: 67/85  tv: 69/87  kl: 68/87  earlier_tv: 69/88
+prompt 61/100  base: 65/86  tv: 67/86  kl: 68/85  earlier_tv: 67/86
+prompt 62/100  base: 64/89  tv: 70/88  kl: 71/87  earlier_tv: 69/87
+prompt 63/100  base: 67/85  tv: 74/84  kl: 74/84  earlier_tv: 73/84
+prompt 64/100  base: 75/81  tv: 76/77  kl: 76/77  earlier_tv: 76/77
+prompt 65/100  base: 67/86  tv: 69/84  kl: 68/85  earlier_tv: 67/84
+prompt 66/100  base: 66/87  tv: 67/87  kl: 66/87  earlier_tv: 69/87
+prompt 67/100  base: 58/92  tv: 61/93  kl: 66/90  earlier_tv: 64/89
+prompt 68/100  base: 74/84  tv: 78/81  kl: 75/79  earlier_tv: 74/79
+prompt 69/100  base: 72/81  tv: 71/81  kl: 72/81  earlier_tv: 73/82
+prompt 70/100  base: 61/88  tv: 66/88  kl: 66/88  earlier_tv: 66/88
+prompt 71/100  base: 61/87  tv: 71/86  kl: 68/88  earlier_tv: 66/86
+prompt 72/100  base: 63/90  tv: 66/84  kl: 68/86  earlier_tv: 69/85
+prompt 73/100  base: 61/85  tv: 68/87  kl: 67/87  earlier_tv: 69/88
+prompt 74/100  base: 68/83  tv: 70/82  kl: 71/85  earlier_tv: 72/82
+prompt 75/100  base: 52/91  tv: 52/91  kl: 55/91  earlier_tv: 52/90
+prompt 76/100  base: 61/86  tv: 65/84  kl: 65/88  earlier_tv: 65/86
+prompt 77/100  base: 53/86  tv: 61/86  kl: 58/86  earlier_tv: 64/88
+prompt 78/100  base: 70/87  tv: 67/82  kl: 67/82  earlier_tv: 68/82
+prompt 79/100  base: 59/93  tv: 62/90  kl: 60/91  earlier_tv: 60/89
+prompt 80/100  base: 74/82  tv: 76/79  kl: 76/79  earlier_tv: 76/79
+prompt 81/100  base: 57/91  tv: 52/91  kl: 57/90  earlier_tv: 55/89
+prompt 82/100  base: 61/87  tv: 63/85  kl: 63/86  earlier_tv: 65/85
+prompt 83/100  base: 59/95  tv: 55/90  kl: 61/93  earlier_tv: 61/93
+prompt 84/100  base: 80/80  tv: 80/80  kl: 80/80  earlier_tv: 80/80
+prompt 85/100  base: 66/94  tv: 64/90  kl: 65/91  earlier_tv: 66/92
+prompt 86/100  base: 51/91  tv: 51/91  kl: 53/92  earlier_tv: 54/94
+prompt 87/100  base: 71/84  tv: 70/81  kl: 68/83  earlier_tv: 69/83
+prompt 88/100  base: 72/86  tv: 70/90  kl: 70/87  earlier_tv: 73/87
+prompt 89/100  base: 73/83  tv: 74/82  kl: 73/83  earlier_tv: 73/83
+prompt 90/100  base: 61/86  tv: 61/87  kl: 60/87  earlier_tv: 64/85
+prompt 91/100  base: 68/91  tv: 64/85  kl: 65/85  earlier_tv: 66/84
+prompt 92/100  base: 47/92  tv: 55/90  kl: 52/90  earlier_tv: 55/91
+prompt 93/100  base: 72/85  tv: 75/82  kl: 75/82  earlier_tv: 76/82
+prompt 94/100  base: 71/86  tv: 68/81  kl: 73/85  earlier_tv: 67/82
+prompt 95/100  base: 67/86  tv: 69/87  kl: 66/86  earlier_tv: 68/88
+prompt 96/100  base: 76/84  tv: 77/82  kl: 77/83  earlier_tv: 76/78
+prompt 97/100  base: 66/86  tv: 69/84  kl: 69/87  earlier_tv: 72/84
+prompt 98/100  base: 71/82  tv: 74/83  kl: 76/84  earlier_tv: 77/84
+prompt 99/100  base: 68/87  tv: 69/86  kl: 70/85  earlier_tv: 71/85
+prompt 100/100  base: 57/93  tv: 59/92  kl: 56/90  earlier_tv: 62/90
+
+draft        acceptance             tokens / target fwd    speedup
+base         0.749 [0.729, 0.770]   2.907 [2.800, 3.024]   0.81x [0.78, 0.84]
+tv           0.783 [0.763, 0.805]   3.098 [2.975, 3.233]   0.89x [0.86, 0.93]
+kl           0.784 [0.764, 0.805]   3.108 [2.987, 3.242]   0.89x [0.86, 0.93]
+earlier_tv   0.792 [0.772, 0.813]   3.155 [3.036, 3.287]   0.91x [0.87, 0.94]
+tv minus base, acceptance: +0.034 [+0.026, +0.042]
+tv minus base, speedup: +0.079 [+0.064, +0.095]
+kl minus base, acceptance: +0.035 [+0.027, +0.042]
+kl minus base, speedup: +0.084 [+0.070, +0.098]
+earlier_tv minus base, acceptance: +0.043 [+0.035, +0.050]
+earlier_tv minus base, speedup: +0.096 [+0.081, +0.110]
+greedy outputs identical to the target's own: True
+per-prompt results saved to out/compare_greedy.json
